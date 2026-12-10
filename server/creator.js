@@ -69,6 +69,7 @@ export class Creator {
     // ¿La letra dice quién canta cada parte? Entonces se arma a dúo (solo en ese caso)
     const duet = parseDuetLyrics(o.lyrics);
     let lines = duet ? duet.lines.map((x) => x.text) : cleanLyrics(cleanGenius(o.lyrics));
+    let raw = duet ? '' : cleanGenius(o.lyrics); // la letra tal cual (con paréntesis) para el generador 2
     let lrc = o.lrc || null;
     let candidates = null;
     const userLyrics = cleanLyrics(o.lyrics || '').length >= 2;
@@ -115,12 +116,13 @@ export class Creator {
           return;
         }
         lines = cleanLyrics(best.lyrics);
+        raw = best.lyrics;
         job.info.lyrics = best.lyrics;
         lrc = best.synced;
         candidates = res.filter((x) => x.match);
       }
     }
-    await this.#run(job, { source, artist, title, lines, lrc, duet, candidates, userLyrics, mode: o.mode || 'auto', songsDir: o.songsDir, cover, year, genre });
+    await this.#run(job, { source, artist, title, lines, raw, lrc, duet, candidates, userLyrics, mode: o.mode || 'auto', songsDir: o.songsDir, cover, year, genre });
     // la descarga ya se copió a la carpeta de la canción
     if (source.startsWith(this.downloads)) fs.rmSync(source, { force: true });
   }
@@ -347,6 +349,7 @@ export class Creator {
         const best = pickLyricsByTranscript(o.candidates, asrText);
         if (best) {
           o.lines = cleanLyrics(best.lyrics);
+          o.raw = best.lyrics;
           o.lrc = best.synced || o.lrc;
           job.info.lyricsChoice = { album: best.album, duration: best.duration, score: Math.round(best.score * 100) };
         }
@@ -380,11 +383,15 @@ export class Creator {
           set('Separando la voz principal (sin coros ni ecos)', 0.55);
           const trabajo2 = path.join(work, 'gen2');
           fs.mkdirSync(trabajo2, { recursive: true });
+          // letra con los paréntesis como líneas propias (las reglas del generador 2 deciden qué hacer con ellas)
+          const conPar = o.raw ? cleanLyrics(o.raw, true) : [];
+          const letra2 = path.join(work, 'letra-gen2.txt');
+          fs.writeFileSync(letra2, (conPar.length >= o.lines.length ? conPar : o.lines).join('\n'), 'utf8');
           const t0 = Date.now();
           const tick = setInterval(() => set('Ubicando la letra y las notas (generador 2)', Math.min(0.95, 0.6 + (Date.now() - t0) / 400000)), 3000);
           try {
             await run(this.python, [path.join(HERE, 'generador', 'v2.py'),
-              '--audio', path.join(folder, names.mp3), '--letra', letra, '--salida', path.join(folder, names.txt), '--trabajo', trabajo2,
+              '--audio', path.join(folder, names.mp3), '--letra', letra2, '--salida', path.join(folder, names.txt), '--trabajo', trabajo2,
               '--titulo', o.title, '--artista', o.artist, '--mp3', names.mp3, '--video', names.video,
               '--portada', fs.existsSync(path.join(folder, names.cover)) ? names.cover : '',
               '--instrumental', names.inst, '--vocals', names.voc, '--anio', String(o.year || ''), '--genero', o.genre || '']);
@@ -656,9 +663,13 @@ export function parseDuetLyrics(text) {
   return { names, lines: lines.map((x) => ({ text: x.text, voice: x.voice === 'both' || x.voice == null ? 2 : x.voice })) };
 }
 
-/** Limpia la letra: quita líneas vacías y marcas tipo [Coro] o (x2). */
-export function cleanLyrics(text) {
-  return String(text || '')
+/** Limpia la letra: quita líneas vacías y marcas tipo [Coro] o (x2).
+ *  conParentesis: lo que va entre paréntesis (coros, ecos) pasa a su propia línea en vez de borrarse; el generador 2
+ *  decide con sus reglas si se canta (coros solos), si choca con la voz principal (se saca) o si no se oye. */
+export function cleanLyrics(text, conParentesis = false) {
+  let t = String(text || '');
+  if (conParentesis) t = t.replace(/\(([^)]*)\)/g, (m, x) => (/^\s*(x\s*\d+|\d+\s*x|bis)\s*$/i.test(x) ? m : `\n${x}\n`));
+  return t
     .split(/\r?\n/)
     // Fuera: marcas [Coro], (x2) y lo que va entre paréntesis (voces de fondo que cantan otros, encima)
     .map((l) => l.replace(/\[[^\]]*\]/g, '').replace(/\([^)]*\)/g, '').replace(/\s+([,.!?])/g, '$1').replace(/\s{2,}/g, ' ').trim())

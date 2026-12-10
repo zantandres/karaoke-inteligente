@@ -291,12 +291,14 @@ def escribir_ultrastar(notas, cabeceras, salida, bpm=600.0):
     prev_li, prev_fin = None, None
     largos = sorted(((n[2] - n[1]), k) for k, n in enumerate(notas) if n[4].strip() != "~")
     doradas = set(k for d, k in largos[-max(1, len(largos) // 20):] if d >= 0.7)  # ~1 de cada 20, las más largas
-    for k, (li, a, z, p, txt) in enumerate(notas):
+    for k, n in enumerate(notas):
+        li, a, z, p, txt = n[:5]
+        tipo = n[5] if len(n) > 5 else ":"  # ":" normal, "F" opcional, "R" rap
         b0 = max(b(a), prev_fin or 0)
         largo = max(1, b(z) - b0)
         if prev_li is not None and li != prev_li:
             out.append(f"- {prev_fin}")
-        out.append(f"{'*' if k in doradas else ':'} {b0} {largo} {p - 60} {txt}")
+        out.append(f"{'*' if (k in doradas and tipo == ':') else tipo} {b0} {largo} {p - 60} {txt}")
         prev_li, prev_fin = li, b0 + largo
     out.append("E")
     open(salida, "w", encoding="utf-8").write("﻿" + "\n".join(out) + "\n")
@@ -319,6 +321,19 @@ def separar_voz_principal(audio, carpeta):
     return os.path.join(carpeta, "voz-principal.mp3")
 
 
+def separar_coros(resto, carpeta):
+    """Coros y voces de fondo SIN música: Demucs sobre el "resto" del separador karaoke."""
+    import subprocess
+
+    base = os.path.splitext(os.path.basename(resto))[0]
+    subprocess.run([sys.executable, "-m", "demucs", "--two-stems", "vocals", "-n", "htdemucs", "--mp3",
+                    "-o", os.path.join(carpeta, "demucs"), resto], check=True, capture_output=True)
+    hecho = os.path.join(carpeta, "demucs", "htdemucs", base, "vocals.mp3")
+    final = os.path.join(carpeta, "coros.mp3")
+    os.replace(hecho, final)
+    return final
+
+
 def generar_cancion(audio, lineas, salida, cabeceras, voz_principal=None, carpeta_trabajo=None):
     import tempfile
 
@@ -326,6 +341,22 @@ def generar_cancion(audio, lineas, salida, cabeceras, voz_principal=None, carpet
     voz_principal = voz_principal or separar_voz_principal(audio, trabajo)
     voz16 = cargar(voz_principal)
     palabras_oidas, _frases = transcribir_palabras(voz16)
+    # Reglas de dónde se canta cada línea (voz principal / coros / opcional / quitar / rap).
+    resto = os.path.join(os.path.dirname(voz_principal), "resto.mp3")
+    try:
+        import reglas
+
+        coros = os.path.join(trabajo, "coros.mp3")
+        if not os.path.exists(coros):
+            coros = separar_coros(resto, trabajo)
+        co16 = cargar(coros)
+        oido_c, _ = transcribir_palabras(co16)
+        notas, cuenta = reglas.ubicar_con_reglas(voz16, co16, lineas, palabras_oidas, oido_c,
+                                                 dbg=bool(os.environ.get("KARAOKE_DEBUG")))
+        escribir_ultrastar(notas, cabeceras, salida)
+        return {"notas": len(notas), "lineas": len(lineas), "voz_principal": voz_principal, "reglas": cuenta}
+    except Exception as e:  # sin coros o algo falló: el camino de antes (todas las líneas en la voz principal)
+        print(f"reglas no disponibles ({e}); se ubica todo en la voz principal", file=sys.stderr)
     ubic = ubicar(voz16, lineas, pistas=True, palabras_oidas=palabras_oidas)
     sils = silabas_con_tiempo(ubic)
     midi, voz, paso = melodia(voz16)
