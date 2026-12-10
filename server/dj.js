@@ -24,8 +24,40 @@ export class DJ {
     // abrir el programa de voz ya (tarda ~0,5 s y bloquea el servidor mientras se abre):
     // si se abre recién al empezar una canción, la música y el video se traban un instante
     if (this.available()) setTimeout(() => this.#worker(), 1500);
+    // las voces pesan >100 MB (no caben en GitHub): si faltan, se descargan solas la primera vez
+    else this.descargarVoces().then((ok) => ok && this.available() && setTimeout(() => this.#worker(), 500));
     pronFile = path.join(this.cacheDir, 'pronunciacion.json');
     if (!fs.existsSync(pronFile)) fs.writeFileSync(pronFile, JSON.stringify(PRON_BASE, null, 2));
+  }
+
+  /** Descarga las voces de la DJ (Piper, licencia libre) si no están. Devuelve true si quedaron listas. */
+  async descargarVoces() {
+    const BASE = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/es/';
+    const VOCES = ['es_AR/daniela/high/es_AR-daniela-high', 'es_MX/ald/medium/es_MX-ald-medium'];
+    if (this.descargando) return this.descargando;
+    this.descargando = (async () => {
+      fs.mkdirSync(this.voicesDir, { recursive: true });
+      let ok = true;
+      for (const v of VOCES) {
+        for (const ext of ['.onnx.json', '.onnx']) {
+          const dest = path.join(this.voicesDir, path.basename(v) + ext);
+          if (fs.existsSync(dest)) continue;
+          try {
+            console.log('[DJ] descargando voz', path.basename(dest));
+            const r = await fetch(BASE + v + ext);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const tmp = dest + '.part';
+            fs.writeFileSync(tmp, Buffer.from(await r.arrayBuffer()));
+            fs.renameSync(tmp, dest);
+          } catch (e) {
+            console.warn('[DJ] no se pudo descargar la voz', path.basename(dest), e.message);
+            ok = false;
+          }
+        }
+      }
+      return ok;
+    })();
+    return this.descargando;
   }
 
   voices() {

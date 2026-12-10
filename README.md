@@ -25,15 +25,13 @@ o copia canciones UltraStar a la carpeta `Canciones/`.
    Herramientas\py\Scripts\python -m pip install -r requirements.txt
    ```
    (sin tarjeta NVIDIA también funciona, pero el creador de canciones es mucho más lento).
-4. **Voces de la DJ** (Piper), en `Herramientas\voces\`:
-   `es_AR-daniela-high.onnx` y su `.onnx.json` desde
-   https://huggingface.co/rhasspy/piper-voices/tree/main/es/es_AR/daniela/high
-5. Abrir el karaoke:
+4. Abrir el karaoke:
    ```
    npm start
    ```
 
-Los modelos grandes (separador de voces, transcripción) se descargan solos la primera vez que se usan.
+La primera vez que se abre, el karaoke descarga solo las **voces de la DJ** (Piper, ~180 MB, no caben en GitHub).
+Los modelos grandes (separador de voces, transcripción) también se descargan solos la primera vez que se usan.
 
 ## Estructura
 
