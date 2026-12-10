@@ -75,13 +75,16 @@ def transcribir_palabras(voz16):
 
     m = WhisperModel("small", device="cuda" if DEV == "cuda" else "cpu", compute_type="float16" if DEV == "cuda" else "int8")
     segs, _ = m.transcribe(voz16.numpy(), language="es", beam_size=5, vad_filter=True, word_timestamps=True)
-    return [(w.start, w.end, normalizar(w.word), w.probability) for s in segs for w in (s.words or []) if normalizar(w.word)]
+    segs = list(segs)
+    palabras = [(w.start, w.end, normalizar(w.word), w.probability) for s in segs for w in (s.words or []) if normalizar(w.word)]
+    frases = [(s.start, s.end) for s in segs if s.words]
+    return palabras, frases
 
 
 # ------------------------------------------------------------ ubicación global
 
 
-def ubicar(voz16, lineas, pistas=True, palabras_oidas=None, castigo_silencio=3.0, premio_oido=1.5):
+def ubicar(voz16, lineas, pistas=True, palabras_oidas=None, castigo_silencio=3.0, premio_oido=1.5, frases_oidas=None, premio_corte=0.0):
     """Devuelve, por cada palabra de la letra, (línea, palabra, [(inicio, fin) por letra])."""
     from torchaudio.pipelines import MMS_FA as bundle
 
@@ -108,6 +111,14 @@ def ubicar(voz16, lineas, pistas=True, palabras_oidas=None, castigo_silencio=3.0
             idx = sorted(set(dic[c] for c in w if c in dic))
             if idx and f1 > f0:
                 em[f0:f1, idx] += premio_oido * float(p)
+        # 3) donde la transcripción oye que EMPIEZA una frase, el corte entre líneas ("*") queda favorecido justo
+        #    antes (así una vocal larga de la línea anterior no se confunde con el comienzo de la siguiente).
+        #    Si ese punto cae a mitad de una línea no pasa nada: ahí no hay corte que favorecer.
+        estrella = dic["*"]
+        for (t0, _t1) in frases_oidas or []:
+            f0, f1 = max(0, int((t0 - 1.2) / seg)), max(0, int((t0 - 0.05) / seg))
+            if f1 > f0:
+                em[f0:f1, estrella] += premio_corte
 
     transcript, indices = ["*"], []
     for k, (li, w, n) in enumerate(palabras):
@@ -133,3 +144,210 @@ def silabas_con_tiempo(ubicadas):
             out.append((parte, sp[a][0], sp[b][1], k == 0, li))
             pos += largo
     return out
+
+
+# ------------------------------------------------------------ melodía y notas
+
+
+def melodia(voz16):
+    """Tono (MIDI) y voz real por cuadro de 10 ms, sobre la voz principal (con filtro de volumen)."""
+    import torchcrepe
+    import librosa
+
+    hop = 160
+    f0, per = torchcrepe.predict(voz16.unsqueeze(0), 16000, hop, 65, 1000, "full", batch_size=1024, device=DEV,
+                                 return_periodicity=True, decoder=torchcrepe.decode.viterbi)
+    f0, per = f0[0].cpu().numpy(), per[0].cpu().numpy()
+    per = torchcrepe.filter.median(torch.from_numpy(per)[None], 3)[0].numpy()
+    midi = 69 + 12 * np.log2(np.maximum(f0, 1) / 440.0)
+    rms = librosa.feature.rms(y=voz16.numpy(), frame_length=640, hop_length=hop)[0]
+    rms = np.pad(rms, (0, max(0, len(midi) - len(rms))))[: len(midi)]
+    db = 20 * np.log10(rms + 1e-9)
+    umbral = max(-48.0, float(np.percentile(db, 95)) - 25.0)
+    voz = (per > 0.45) & (db > umbral)
+    return midi, voz, 0.01
+
+
+def _corregir_octavas(midi, voz, ventana=150):
+    """El detector a veces salta una octava: si un tramo queda ~12 semitonos lejos de la mediana cercana, se vuelve."""
+    m = midi.copy()
+    idx = np.where(voz)[0]
+    if len(idx) < 10:
+        return m
+    for i in idx:
+        vec = idx[(idx > i - ventana) & (idx < i + ventana)]
+        med = np.median(midi[vec])
+        for k in (-12, 12):
+            if abs(m[i] + k - med) < abs(m[i] - med) - 6:
+                m[i] += k
+    return m
+
+
+def notas_de_tramo(t0, t1, midi, voz, paso, min_dur=0.12):
+    """Divide [t0, t1] en notas estables siguiendo la melodía. Devuelve [(inicio, fin, nota_midi|None)]."""
+    i0, i1 = int(t0 / paso), max(int(t0 / paso) + 1, int(t1 / paso))
+    seg, v = midi[i0:i1], voz[i0:i1]
+    if v.sum() < 3:
+        return [(t0, t1, None)]
+    # nota redondeada, suavizada (mediana de 70 ms) solo donde hay voz
+    r = np.full(len(seg), np.nan)
+    r[v] = seg[v]
+    s = np.array([np.nanmedian(r[max(0, k - 3):k + 4]) if not np.all(np.isnan(r[max(0, k - 3):k + 4])) else np.nan for k in range(len(r))])
+    q = np.round(s)
+    # tramos de la misma nota (los huecos sin voz se pegan al tramo anterior)
+    tramos, ini, cur = [], 0, None
+    for k in range(len(q)):
+        val = q[k] if not np.isnan(q[k]) else cur
+        if cur is None:
+            cur = val
+        elif val is not None and abs(val - cur) >= 1:
+            tramos.append([ini, k, cur])
+            ini, cur = k, val
+    tramos.append([ini, len(q), cur])
+    # tramos muy cortos (vibrato, pasos fugaces) se juntan con el vecino más parecido
+    minf = int(min_dur / paso)
+    cambio = True
+    while cambio and len(tramos) > 1:
+        cambio = False
+        for j, (a, b, n) in enumerate(tramos):
+            if b - a < minf or n is None:
+                k = j - 1 if j > 0 and (j == len(tramos) - 1 or tramos[j - 1][2] is None or n is None
+                                         or abs(tramos[j - 1][2] - n) <= abs(tramos[j + 1][2] - n)) else j + 1
+                tramos[k][0], tramos[k][1] = min(tramos[k][0], a), max(tramos[k][1], b)
+                if tramos[k][2] is None:
+                    tramos[k][2] = n
+                tramos.pop(j)
+                cambio = True
+                break
+    # vibrato de ±1 semitono entre tramos vecinos: una sola nota (la mediana)
+    out = []
+    for a, b, n in tramos:
+        if out and n is not None and out[-1][2] is not None and abs(out[-1][2] - n) <= 1 and (b - a) * paso < 0.25:
+            out[-1][1] = b
+        else:
+            out.append([a, b, n])
+    return [(t0 + a * paso, min(t1, t0 + b * paso), None if n is None else int(n)) for a, b, n in out]
+
+
+def fin_de_silaba(t0, t_sig, voz, paso, final_de_linea, midi=None):
+    """Hasta dónde se sostiene la sílaba: mientras siga la voz, tolerando bajas breves (0,2 s dentro de una
+    frase, 0,35 s al final de una línea), hasta 8 s. Al final de una línea además se exige que la voz siga en
+    la MISMA zona de notas: si salta lejos (otra voz, un coro una octava arriba) se corta ahí."""
+    tope = min(t_sig, t0 + 8.0)
+    k = int(t0 / paso)
+    n = len(voz)
+    ultimo_con_voz = k
+    tol = 0.35 if final_de_linea else 0.2
+    ref = None
+    while k * paso < tope and k < n:
+        if voz[k]:
+            if final_de_linea and midi is not None:
+                if ref is None and k - int(t0 / paso) >= 5:
+                    v0 = voz[int(t0 / paso):k]
+                    ref = float(np.median(midi[int(t0 / paso):k][v0])) if v0.any() else None
+                if ref is not None and abs(midi[k] - ref) > 7:
+                    break  # la voz saltó lejos: ya no es esta sílaba
+            ultimo_con_voz = k
+            k += 1
+            continue
+        j = k
+        while j < n and j * paso < tope and not voz[j] and (j - k) * paso < tol:
+            j += 1
+        if j < n and j * paso < tope and voz[j]:
+            k = j
+        else:
+            break
+    return max(t0 + 0.08, min(tope - 0.03, (ultimo_con_voz + 1) * paso))
+
+
+def armar_notas(sils, midi, voz, paso):
+    """De sílabas con tiempo a notas: [(línea, inicio, fin, nota_midi, texto)] (melismas con "~")."""
+    midi = _corregir_octavas(midi, voz)
+    notas, ultimo = [], 60
+    for i, (txt, t0, t1, primera, li) in enumerate(sils):
+        sig = sils[i + 1] if i + 1 < len(sils) else None
+        final = sig is None or sig[4] != li
+        t_sig = sig[1] if sig else t0 + 6
+        fin = max(t1, fin_de_silaba(t0, t_sig - 0.02, voz, paso, final, midi))
+        partes = notas_de_tramo(t0, fin, midi, voz, paso)
+        for j, (a, b, p) in enumerate(partes):
+            p = ultimo if p is None else p
+            ultimo = p
+            texto = ((" " if primera and notas and notas[-1][0] == li else "") + txt) if j == 0 else "~"
+            notas.append((li, a, max(b, a + 0.04), p, texto))
+    return notas
+
+
+# ------------------------------------------------------------ escribir la canción
+
+
+def escribir_ultrastar(notas, cabeceras, salida, bpm=600.0):
+    """Archivo UltraStar con tiempos absolutos. BPM 600 = cada pulso dura 25 ms (precisión fina)."""
+    ms = 60000 / (bpm * 4)
+    gap = int(round(notas[0][1] * 1000))
+    b = lambda t: int(round((t * 1000 - gap) / ms))  # noqa: E731
+    out = [f"#{k}:{v}" for k, v in cabeceras.items() if v not in (None, "")]
+    out += [f"#BPM:{str(bpm).replace('.', ',')}", f"#GAP:{gap}"]
+    prev_li, prev_fin = None, None
+    largos = sorted(((n[2] - n[1]), k) for k, n in enumerate(notas) if n[4].strip() != "~")
+    doradas = set(k for d, k in largos[-max(1, len(largos) // 20):] if d >= 0.7)  # ~1 de cada 20, las más largas
+    for k, (li, a, z, p, txt) in enumerate(notas):
+        b0 = max(b(a), prev_fin or 0)
+        largo = max(1, b(z) - b0)
+        if prev_li is not None and li != prev_li:
+            out.append(f"- {prev_fin}")
+        out.append(f"{'*' if k in doradas else ':'} {b0} {largo} {p - 60} {txt}")
+        prev_li, prev_fin = li, b0 + largo
+    out.append("E")
+    open(salida, "w", encoding="utf-8").write("﻿" + "\n".join(out) + "\n")
+    return salida
+
+
+# ------------------------------------------------------------ canción completa
+
+
+def separar_voz_principal(audio, carpeta):
+    """Voz principal sola (sin coros ni ecos), con el modelo "karaoke". Devuelve la ruta del archivo."""
+    import logging
+
+    from audio_separator.separator import Separator
+
+    s = Separator(log_level=logging.ERROR, output_dir=carpeta, output_format="MP3",
+                  model_file_dir=os.path.join(AQUI, "..", "..", "Herramientas", "modelos", "separador"))
+    s.load_model("mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt")
+    s.separate(str(audio), {"Vocals": "voz-principal", "Instrumental": "resto"})
+    return os.path.join(carpeta, "voz-principal.mp3")
+
+
+def generar_cancion(audio, lineas, salida, cabeceras, voz_principal=None, carpeta_trabajo=None):
+    import tempfile
+
+    trabajo = carpeta_trabajo or tempfile.mkdtemp(prefix="gen2-")
+    voz_principal = voz_principal or separar_voz_principal(audio, trabajo)
+    voz16 = cargar(voz_principal)
+    palabras_oidas, _frases = transcribir_palabras(voz16)
+    ubic = ubicar(voz16, lineas, pistas=True, palabras_oidas=palabras_oidas)
+    sils = silabas_con_tiempo(ubic)
+    midi, voz, paso = melodia(voz16)
+    notas = armar_notas(sils, midi, voz, paso)
+    escribir_ultrastar(notas, cabeceras, salida)
+    return {"notas": len(notas), "lineas": len(lineas), "voz_principal": voz_principal}
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+
+    ap = argparse.ArgumentParser(description="Generador 2: crea una canción UltraStar desde el audio y la letra")
+    ap.add_argument("--audio", required=True)
+    ap.add_argument("--letra", required=True, help="texto, una línea de la canción por renglón")
+    ap.add_argument("--salida", required=True)
+    ap.add_argument("--voz-principal", default=None, help="si ya está separada")
+    for k in ("titulo", "artista", "mp3", "video", "portada", "instrumental", "vocals", "anio", "genero"):
+        ap.add_argument("--" + k, default="")
+    a = ap.parse_args()
+    lineas = [l.strip() for l in open(a.letra, encoding="utf-8").read().splitlines() if l.strip()]
+    cab = {"TITLE": a.titulo, "ARTIST": a.artista, "LANGUAGE": "Español", "YEAR": a.anio, "GENRE": a.genero,
+           "CREATOR": "Karaoke (generador 2)", "MP3": a.mp3, "COVER": a.portada, "VIDEO": a.video,
+           "INSTRUMENTAL": a.instrumental, "VOCALS": a.vocals}
+    print(json.dumps({"ok": True, **generar_cancion(a.audio, lineas, a.salida, cab, a.voz_principal)}, ensure_ascii=False))
