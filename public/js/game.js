@@ -422,14 +422,21 @@ export class Game {
     const avail = H - top - lyricsH - 20;
     const panelH = avail / n;
 
-    this.players.forEach((pl, i) => {
-      const y = top + i * panelH;
-      const showLyrics = !this.sharedLyrics;
-      const laneH = showLyrics ? panelH - LH : panelH - 16;
-      this.drawLane(g, pl, beat, 40, y + 8, W - 80, laneH);
-      if (showLyrics) this.drawLyrics(g, pl, beat, y + laneH + 14, pl.color, LH - 10);
-    });
-    if (this.sharedLyrics) this.drawLyrics(g, this.players[0], beat, H - lyricsH - 6, '#ffffff', lyricsH);
+    // Terminada la parte cantable, la pista de notas y la letra se desvanecen (en 1,5 s) para que se vea el video
+    const fuera = Math.min(1, Math.max(0, (t - this.lastNoteMs - 1000) / 1500));
+    g.save();
+    g.globalAlpha = 1 - fuera;
+    if (fuera < 1) {
+      this.players.forEach((pl, i) => {
+        const y = top + i * panelH;
+        const showLyrics = !this.sharedLyrics;
+        const laneH = showLyrics ? panelH - LH : panelH - 16;
+        this.drawLane(g, pl, beat, 40, y + 8, W - 80, laneH);
+        if (showLyrics) this.drawLyrics(g, pl, beat, y + laneH + 14, pl.color, LH - 10);
+      });
+      if (this.sharedLyrics) this.drawLyrics(g, this.players[0], beat, H - lyricsH - 6, '#ffffff', lyricsH);
+    }
+    g.restore();
 
     // Cuenta regresiva 3-2-1 justo antes de la primera nota
     const wait = this.firstNoteMs - t;

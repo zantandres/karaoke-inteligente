@@ -372,9 +372,38 @@ export class Creator {
         fs.writeFileSync(lrcFile, o.lrc, 'utf8');
         guia.push('--lrc', lrcFile);
       }
+      // Generador 2 (voz principal sola + ubicación global + notas por melodía) para canciones de una voz.
+      // Los dúos todavía usan el generador anterior; si el 2 falla por cualquier motivo, también.
+      let hecho = false;
+      if (!o.duet) {
+        try {
+          set('Separando la voz principal (sin coros ni ecos)', 0.55);
+          const trabajo2 = path.join(work, 'gen2');
+          fs.mkdirSync(trabajo2, { recursive: true });
+          const t0 = Date.now();
+          const tick = setInterval(() => set('Ubicando la letra y las notas (generador 2)', Math.min(0.95, 0.6 + (Date.now() - t0) / 400000)), 3000);
+          try {
+            await run(this.python, [path.join(HERE, 'generador', 'v2.py'),
+              '--audio', path.join(folder, names.mp3), '--letra', letra, '--salida', path.join(folder, names.txt), '--trabajo', trabajo2,
+              '--titulo', o.title, '--artista', o.artist, '--mp3', names.mp3, '--video', names.video,
+              '--portada', fs.existsSync(path.join(folder, names.cover)) ? names.cover : '',
+              '--instrumental', names.inst, '--vocals', names.voc, '--anio', String(o.year || ''), '--genero', o.genre || '']);
+          } finally {
+            clearInterval(tick);
+          }
+          // la pista de voz de la canción = la voz principal sola (el editor y la "voz guía" siguen al cantante)
+          const vp = path.join(trabajo2, 'voz-principal.mp3');
+          if (fs.existsSync(vp)) fs.copyFileSync(vp, path.join(folder, names.voc));
+          hecho = fs.existsSync(path.join(folder, names.txt));
+          job.info.generador = 2;
+        } catch (e) {
+          console.warn('[creador] el generador 2 falló, se usa el anterior:', e.message);
+          job.info.generador = 1;
+        }
+      }
       const etapas = { 'Ubicando la letra': [0.55, 0.25], 'Detectando notas': [0.8, 0.1], 'Armando notas': [0.9, 0.05] };
-      set('Ubicando la letra en la canción', 0.55);
-      await run(
+      if (!hecho) set('Ubicando la letra en la canción', 0.55);
+      if (!hecho) await run(
         this.python,
         [path.join(HERE, 'generador', 'generar.py'),
           '--audio', path.join(folder, names.mp3), '--voz', path.join(stems, 'vocals.wav'), '--letra', letra,

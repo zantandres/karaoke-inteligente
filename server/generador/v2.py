@@ -343,6 +343,7 @@ if __name__ == "__main__":
     ap.add_argument("--letra", required=True, help="texto, una línea de la canción por renglón")
     ap.add_argument("--salida", required=True)
     ap.add_argument("--voz-principal", default=None, help="si ya está separada")
+    ap.add_argument("--trabajo", default=None, help="carpeta para archivos intermedios (voz principal separada)")
     for k in ("titulo", "artista", "mp3", "video", "portada", "instrumental", "vocals", "anio", "genero"):
         ap.add_argument("--" + k, default="")
     a = ap.parse_args()
@@ -350,4 +351,6 @@ if __name__ == "__main__":
     cab = {"TITLE": a.titulo, "ARTIST": a.artista, "LANGUAGE": "Español", "YEAR": a.anio, "GENRE": a.genero,
            "CREATOR": "Karaoke (generador 2)", "MP3": a.mp3, "COVER": a.portada, "VIDEO": a.video,
            "INSTRUMENTAL": a.instrumental, "VOCALS": a.vocals}
-    print(json.dumps({"ok": True, **generar_cancion(a.audio, lineas, a.salida, cab, a.voz_principal)}, ensure_ascii=False))
+    if a.trabajo:
+        os.makedirs(a.trabajo, exist_ok=True)
+    print(json.dumps({"ok": True, **generar_cancion(a.audio, lineas, a.salida, cab, a.voz_principal, a.trabajo)}, ensure_ascii=False))
