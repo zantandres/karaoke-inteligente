@@ -1,0 +1,17 @@
+# Librerías de Python del karaoke (Python 3.12). Se instalan en Herramientas\py (ver README).
+# torch / torchaudio van aparte, con la versión para tarjetas NVIDIA (CUDA 12.8):
+#   pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+numpy>=2
+scipy
+librosa
+soundfile
+audioread
+torchcrepe          # tono de la voz (generador de notas)
+demucs              # separar voz y música
+audio-separator     # separar voz principal de coros (modelo "karaoke")
+faster-whisper      # transcribir lo que se canta
+Resemblyzer         # reconocer quién canta en los dúos
+webrtcvad-wheels
+piper-tts           # voz de la DJ (sin internet)
+praat-parselmouth
+yt-dlp              # bajar canciones de YouTube (necesita Node.js instalado)

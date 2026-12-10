@@ -1,0 +1,299 @@
+/* =====================================================================
+   Temas visuales: Bar de neón · Escenario · Vinilo
+   Cada tema define variables (colores, fuentes, formas) y algunos retoques
+   propios. Todo lo demás de app.css usa estas variables.
+   ===================================================================== */
+
+/* ---------- base común a los temas */
+html[data-theme] body { font-family: var(--font-body); background: var(--bg); color: var(--text); }
+html[data-theme] h1, html[data-theme] h2, html[data-theme] h3,
+html[data-theme] .home-title, html[data-theme] .tile .t, html[data-theme] .cf-info .t,
+html[data-theme] .res-card .score, html[data-theme] .dj-title, html[data-theme] .pt-head,
+html[data-theme] .rv-line, html[data-theme] .results-wrap h2, html[data-theme] .pt-turn .nm,
+html[data-theme] .brand, html[data-theme] .card .t, html[data-theme] .podium .step { font-family: var(--font-display); }
+html[data-theme] .btn, html[data-theme] .tile, html[data-theme] .panel, html[data-theme] .card,
+html[data-theme] .st-card, html[data-theme] .seg, html[data-theme] input, html[data-theme] select,
+html[data-theme] textarea, html[data-theme] .res-card, html[data-theme] .qitem, html[data-theme] .pf-card,
+html[data-theme] .player, html[data-theme] .sound, html[data-theme] .pt-turn, html[data-theme] .pt-board,
+html[data-theme] .ed-side, html[data-theme] .ed-review, html[data-theme] .top-box { border-radius: var(--r); }
+html[data-theme] .btn { font-family: var(--font-body); }
+.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: var(--ico-w, 1.8); stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn { padding: 8px 11px !important; }
+.icon-btn .ico { width: 20px; height: 20px; vertical-align: middle; }
+.tile .i .ico { width: 40px; height: 40px; }
+.tile.big .i .ico { width: 54px; height: 54px; }
+.home-sub { margin-top: -22px; font-size: 15px; letter-spacing: 6px; text-transform: uppercase; color: var(--accent); }
+.home-theme { position: absolute; right: 24px; bottom: 22px; display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.home-theme button { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: var(--r); padding: 6px 12px; font: inherit; }
+.home-theme button.on { border-color: var(--accent); color: var(--accent); }
+#home { position: absolute; }
+
+/* =====================================================================
+   1 · BAR DE NEÓN — noche ochentera, letreros luminosos
+   ===================================================================== */
+html[data-theme='neon'] {
+  --bg: #07050f; --panel: #120a1f; --panel2: #1b1030; --line: #3a2459;
+  --text: #f5e9ff; --muted: #a58fc4; --accent: #00e5ff; --accent2: #ff4fd8; --gold: #ffe14f;
+  --font-body: 'Outfit', system-ui, sans-serif; --font-display: 'Outfit', system-ui, sans-serif; --font-logo: 'Monoton', cursive;
+  --r: 14px; --ico-w: 1.6;
+  --glow-a: 0 0 10px rgba(0,229,255,.55), inset 0 0 10px rgba(0,229,255,.15);
+  --glow-b: 0 0 12px rgba(255,79,216,.55), inset 0 0 12px rgba(255,79,216,.15);
+}
+html[data-theme='neon'] body { background: radial-gradient(circle at 30% -10%, #2a0b40 0, #07050f 55%) fixed; }
+html[data-theme='neon'] .home-title, html[data-theme='neon'] .brand { font-family: var(--font-logo); font-weight: 400; color: var(--accent2); text-shadow: 0 0 8px var(--accent2), 0 0 24px var(--accent2), 0 0 60px #b0129a; letter-spacing: 4px; }
+html[data-theme='neon'] .home-title { font-size: 76px; }
+html[data-theme='neon'] .brand { font-size: 24px; }
+html[data-theme='neon'] .home-sub { color: #7ef9ff; text-shadow: 0 0 10px var(--accent); }
+html[data-theme='neon'] .home { background: radial-gradient(circle at 50% 0%, rgba(176,18,154,.35), transparent 60%), repeating-linear-gradient(0deg, transparent 0 38px, rgba(255,79,216,.06) 38px 39px), repeating-linear-gradient(90deg, transparent 0 38px, rgba(0,229,255,.05) 38px 39px), #07050f; }
+html[data-theme='neon'] .tile { background: rgba(18,8,30,.75); border: 2px solid var(--accent); box-shadow: var(--glow-a); }
+html[data-theme='neon'] .tile:nth-child(even) { border-color: var(--accent2); box-shadow: var(--glow-b); }
+html[data-theme='neon'] .tile.party { background: rgba(40,8,46,.8); }
+html[data-theme='neon'] .tile .i { color: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+html[data-theme='neon'] .tile:nth-child(even) .i { color: var(--accent2); filter: drop-shadow(0 0 6px var(--accent2)); }
+html[data-theme='neon'] .btn { background: transparent; color: var(--accent); border: 2px solid var(--accent); box-shadow: 0 0 8px rgba(0,229,255,.45); }
+html[data-theme='neon'] .btn:hover { background: rgba(0,229,255,.12); }
+html[data-theme='neon'] .btn.ghost { color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+html[data-theme='neon'] .btn.ghost:hover { border-color: var(--accent2); color: var(--accent2); }
+html[data-theme='neon'] .btn.big { background: var(--accent2); color: #1a0020; border-color: var(--accent2); box-shadow: 0 0 16px rgba(255,79,216,.7); }
+html[data-theme='neon'] .ico { filter: drop-shadow(0 0 3px currentColor); }
+html[data-theme='neon'] .seg button.on { background: var(--accent2); color: #1a0020; box-shadow: 0 0 10px rgba(255,79,216,.6); }
+html[data-theme='neon'] .card:hover, html[data-theme='neon'] .card.sel { border-color: var(--accent2); box-shadow: var(--glow-b); }
+html[data-theme='neon'] .topbar { background: rgba(7,5,15,.85); border-bottom: 1px solid var(--line); }
+html[data-theme='neon'] .panel, html[data-theme='neon'] .st-card { border: 1px solid var(--line); box-shadow: 0 0 30px rgba(176,18,154,.2); }
+html[data-theme='neon'] h2 { color: var(--accent); text-shadow: 0 0 10px rgba(0,229,255,.5); }
+html[data-theme='neon'] .res-card .score { color: #fff; text-shadow: 0 0 16px var(--c); }
+html[data-theme='neon'] .challenge { background: transparent; color: var(--gold); border: 2px solid var(--gold); box-shadow: 0 0 16px rgba(255,225,79,.6); text-shadow: 0 0 8px var(--gold); }
+
+/* =====================================================================
+   2 · ESCENARIO — concierto, focos cálidos, dorado y terciopelo
+   ===================================================================== */
+html[data-theme='stage'] {
+  --bg: #120708; --panel: #1f0c0e; --panel2: #2a1114; --line: #5a2a18;
+  --text: #fbeedd; --muted: #c9a98a; --accent: #e9b866; --accent2: #d1453b; --gold: #ffd27a;
+  --font-body: 'Outfit', system-ui, sans-serif; --font-display: 'Bebas Neue', Impact, sans-serif; --font-script: 'Playfair Display', Georgia, serif;
+  --r: 6px; --ico-w: 2;
+}
+html[data-theme='stage'] body { background: radial-gradient(ellipse 60% 50% at 50% -10%, rgba(255,190,110,.18), transparent 70%), radial-gradient(ellipse at 50% 120%, #3a0a10, #120708 60%) fixed; }
+html[data-theme='stage'] .home-title, html[data-theme='stage'] .brand { font-family: var(--font-display); letter-spacing: 6px; background: linear-gradient(#ffe8b0, #d39b2a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-theme='stage'] .home-title { font-size: 110px; line-height: .9; }
+html[data-theme='stage'] .brand { font-size: 30px; }
+html[data-theme='stage'] .home-sub { font-family: var(--font-script); font-style: italic; text-transform: none; letter-spacing: 0; font-size: 22px; color: #e9b866; margin-top: -14px; }
+html[data-theme='stage'] .home { background: radial-gradient(ellipse 30% 70% at 25% -10%, rgba(255,200,120,.25), transparent 70%), radial-gradient(ellipse 30% 70% at 75% -10%, rgba(255,200,120,.18), transparent 70%), radial-gradient(ellipse at 50% 120%, #4a0d12, #120708 60%); }
+html[data-theme='stage'] h1, html[data-theme='stage'] h2, html[data-theme='stage'] h3 { letter-spacing: 1.5px; font-weight: 400; }
+html[data-theme='stage'] h2 { font-size: 34px; color: #ffe3a8; }
+html[data-theme='stage'] .tile { background: linear-gradient(160deg, #2a0f12, #1a090b); border: 1px solid var(--line); border-top: 3px solid #d39b2a; }
+html[data-theme='stage'] .tile.party { background: linear-gradient(160deg, #5a0f17, #2a090c); border-top-color: var(--accent2); }
+html[data-theme='stage'] .tile .t { font-size: 30px; font-weight: 400; letter-spacing: 2px; color: #ffe3a8; }
+html[data-theme='stage'] .tile.big .t { font-size: 40px; }
+html[data-theme='stage'] .tile .i { color: var(--gold); }
+html[data-theme='stage'] .btn { background: linear-gradient(#f0c674, #c98f2a); color: #2a1200; border: 0; font-weight: 800; letter-spacing: .5px; }
+html[data-theme='stage'] .btn.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+html[data-theme='stage'] .btn.ghost:hover { border-color: var(--accent); }
+html[data-theme='stage'] .seg button.on { background: linear-gradient(#f0c674, #c98f2a); color: #2a1200; }
+html[data-theme='stage'] .card:hover, html[data-theme='stage'] .card.sel { border-color: var(--accent); box-shadow: 0 0 24px rgba(233,184,102,.35); }
+html[data-theme='stage'] .card .t { font-weight: 400; font-size: 20px; letter-spacing: 1px; }
+html[data-theme='stage'] .topbar { background: linear-gradient(#1f0b0d, #120708); border-bottom: 1px solid var(--line); }
+html[data-theme='stage'] .res-card .score { font-weight: 400; font-size: 84px; color: var(--gold); }
+html[data-theme='stage'] .cf-info .t { font-weight: 400; font-size: 40px; letter-spacing: 2px; }
+
+/* =====================================================================
+   3 · VINILO — retro setentero, colores planos y cálidos, formas redondas
+   ===================================================================== */
+html[data-theme='vinyl'] {
+  --bg: #2b1d14; --panel: #3a2a1f; --panel2: #4a3628; --line: #6b5240;
+  --text: #f6ead2; --muted: #cdb699; --accent: #e2672b; --accent2: #1f8a84; --gold: #e0a72a;
+  --font-body: 'DM Sans', system-ui, sans-serif; --font-display: 'Righteous', 'Arial Rounded MT Bold', sans-serif;
+  --r: 22px; --ico-w: 2.4;
+}
+html[data-theme='vinyl'] .home-title, html[data-theme='vinyl'] .brand { font-family: var(--font-display); color: var(--accent); }
+html[data-theme='vinyl'] .home-title { font-size: 92px; }
+html[data-theme='vinyl'] .brand { font-size: 28px; }
+html[data-theme='vinyl'] .home-sub { color: #f3e6cc; text-transform: lowercase; letter-spacing: 2px; font-weight: 700; }
+html[data-theme='vinyl'] .home { position: relative; background: #2b1d14; overflow: hidden; }
+html[data-theme='vinyl'] .home::before { content: ''; position: absolute; right: -180px; top: -180px; width: 560px; height: 560px; border-radius: 50%; background: repeating-radial-gradient(#1d1a1a 0 3px, #262222 3px 6px); }
+html[data-theme='vinyl'] .home::after { content: ''; position: absolute; right: 0; top: 0; width: 200px; height: 200px; margin: -0px; border-radius: 50%; background: radial-gradient(#f3e6cc 0 6px, var(--accent) 7px 96px, transparent 97px); transform: translate(-0px, 0px); }
+html[data-theme='vinyl'] .home > * { position: relative; z-index: 1; }
+html[data-theme='vinyl'] .tile { border: 0; color: #fff8ec; }
+html[data-theme='vinyl'] .home-grid .tile:nth-child(1) { background: #e2672b; }
+html[data-theme='vinyl'] .home-grid .tile:nth-child(2) { background: #1f8a84; }
+html[data-theme='vinyl'] .home-grid .tile:nth-child(3) { background: #e0a72a; color: #2b1d14; }
+html[data-theme='vinyl'] .home-grid .tile:nth-child(4) { background: #8b3a3a; }
+html[data-theme='vinyl'] .home-grid .tile:nth-child(5) { background: #5a7a3a; }
+html[data-theme='vinyl'] .home-grid .tile:nth-child(6) { background: #6b5240; }
+html[data-theme='vinyl'] .tile .d { color: inherit; opacity: .85; }
+html[data-theme='vinyl'] .tile:hover { transform: translateY(-3px) rotate(-.6deg); }
+html[data-theme='vinyl'] .btn { background: var(--accent); color: #fff8ec; border: 0; font-weight: 700; }
+html[data-theme='vinyl'] .btn.ghost { background: var(--panel2); color: var(--text); border: 0; }
+html[data-theme='vinyl'] .btn.ghost:hover { background: #5a4434; }
+html[data-theme='vinyl'] .seg { background: var(--panel2); border: 0; }
+html[data-theme='vinyl'] .seg button { background: transparent; }
+html[data-theme='vinyl'] .seg button.on { background: var(--gold); color: #2b1d14; border-radius: var(--r); }
+html[data-theme='vinyl'] .card { background: var(--panel); }
+html[data-theme='vinyl'] .card:hover, html[data-theme='vinyl'] .card.sel { border-color: var(--gold); }
+html[data-theme='vinyl'] .topbar { background: #24180f; border-bottom: 3px solid var(--gold); }
+html[data-theme='vinyl'] .panel, html[data-theme='vinyl'] .st-card { border: 0; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+html[data-theme='vinyl'] h2 { color: var(--gold); }
+html[data-theme='vinyl'] .tile.party { background: #1f8a84 !important; }
+
+/* =====================================================================
+   Repaso visual: ajustes comunes
+   ===================================================================== */
+/* barra superior de la biblioteca: el buscador se estira, lo demás no se aplasta */
+.topbar { flex-wrap: nowrap; }
+.topbar > * { flex: none; }
+.topbar #search { flex: 1 1 160px; min-width: 140px; max-width: 460px; }
+.topbar .btn { padding: 8px 12px; font-size: 14px; }
+.topbar h1.brand { margin-right: 4px; }
+#view-switch { display: inline-flex; }
+#view-switch button { display: inline-flex; align-items: center; justify-content: center; padding: 7px 10px; }
+#view-switch .ico { width: 18px; height: 18px; }
+@media (max-width: 1350px) { .topbar #btn-profiles, .topbar #btn-create, .topbar #btn-settings, .topbar #btn-queue { font-size: 0; padding: 8px 10px; } .topbar #btn-profiles .ico, .topbar #btn-create .ico, .topbar #btn-settings .ico, .topbar #btn-queue .ico { width: 18px; height: 18px; } .topbar #btn-queue .count { font-size: 12px; } }
+
+/* fondos de resultados y fiesta según el tema */
+#results { background: radial-gradient(circle at 50% 30%, var(--panel2), var(--bg) 70%); }
+.party { background: radial-gradient(circle at 30% 15%, var(--panel2), var(--bg) 70%); }
+html[data-theme='stage'] #results, html[data-theme='stage'] .party { background: radial-gradient(ellipse 50% 50% at 50% -5%, rgba(255,190,110,.22), transparent 70%), radial-gradient(ellipse at 50% 120%, #3a0a10, #120708 60%); }
+html[data-theme='neon'] #results, html[data-theme='neon'] .party { background: radial-gradient(circle at 50% 0%, rgba(176,18,154,.3), transparent 60%), #07050f; }
+
+/* casillas: siempre junto a su texto */
+.check, .st-card label.check, .field label.check { display: flex !important; align-items: center; gap: 8px; font-weight: 500; }
+.check input { width: auto !important; flex: none; margin: 0; }
+
+/* ajustes del DJ: en una grilla ordenada */
+.dj-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; margin-top: 10px; }
+.dj-grid label { margin: 0 !important; font-size: 13px; color: var(--muted); font-weight: 500 !important; }
+.dj-grid select { width: 100%; }
+
+/* puntajes vacíos: no mostrar el recuadro */
+.res-records:not(:has(li)) { display: none; }
+
+/* fiesta: el anillo del avatar usa el color del jugador */
+.pt-turn .av, .brow .av { border-color: var(--c, var(--accent)); }
+.cf-info .top-box:empty, .top-box:empty { display: none !important; }
+
+/* =====================================================================
+   4 · KARAOKE CLÁSICO — televisor antiguo, letras gruesas en mayúsculas,
+   celeste con borde magenta (y al revés cuando ya se cantó)
+   ===================================================================== */
+html[data-theme='retro'] {
+  --bg: #1a0630; --panel: rgba(32,8,56,.82); --panel2: rgba(48,12,78,.9); --line: #6a2a8f;
+  --text: #f6f0ff; --muted: #c7a6e6; --accent: #5ff3ff; --accent2: #ff3fb4; --gold: #ffe14f;
+  --font-body: 'Archivo', system-ui, sans-serif; --font-display: 'Archivo Black', 'Arial Black', sans-serif;
+  --r: 4px; --ico-w: 2.4;
+}
+/* fondo: degradado rosado-morado como pantalla encendida */
+html[data-theme='retro'] body { background: radial-gradient(ellipse at 50% 35%, #8a1f7a 0, #4a0f5e 40%, #1a0630 80%) fixed; }
+/* líneas de televisor sobre toda la app */
+html[data-theme='retro'] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 65%, rgba(8,0,16,.35) 100%); }
+/* en el juego el filtro lo dibuja el propio juego (sin tapar la barra de arriba): no duplicarlo */
+html[data-theme='retro'] body:has(#play.active)::after, html[data-theme='retro'] body:has(#pause:not(.hidden))::after { display: none; }
+/* títulos: mayúsculas gruesas, celeste con borde magenta */
+html[data-theme='retro'] h1, html[data-theme='retro'] h2, html[data-theme='retro'] h3,
+html[data-theme='retro'] .tile .t, html[data-theme='retro'] .cf-info .t, html[data-theme='retro'] .card .t,
+html[data-theme='retro'] .pt-turn .nm, html[data-theme='retro'] .results-wrap h2 { text-transform: uppercase; font-weight: 400; letter-spacing: .5px; }
+html[data-theme='retro'] .home-title, html[data-theme='retro'] .brand, html[data-theme='retro'] h2,
+html[data-theme='retro'] .tile .t, html[data-theme='retro'] .cf-info .t, html[data-theme='retro'] .res-card .score {
+  color: #5ff3ff; -webkit-text-stroke: 2px #c8178f; paint-order: stroke fill; text-shadow: 0 3px 0 rgba(0,0,0,.45); }
+html[data-theme='retro'] .home-title { font-family: var(--font-display); font-size: 96px; text-transform: uppercase; -webkit-text-stroke-width: 5px; letter-spacing: 2px; }
+/* la última mitad del logo "ya cantada": magenta con borde celeste */
+html[data-theme='retro'] .home-title { background: none; }
+html[data-theme='retro'] .brand { font-family: var(--font-display); font-size: 26px; text-transform: uppercase; -webkit-text-stroke-width: 1.5px; }
+html[data-theme='retro'] .home-sub { font-family: var(--font-display); color: #ff3fb4; -webkit-text-stroke: 1px #5ff3ff; paint-order: stroke fill; letter-spacing: 3px; margin-top: -12px; }
+html[data-theme='retro'] .home { background: transparent; }
+html[data-theme='retro'] .tile { background: rgba(26,6,48,.7); border: 3px solid #5ff3ff; box-shadow: 5px 5px 0 #c8178f; }
+html[data-theme='retro'] .tile:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 #c8178f; }
+html[data-theme='retro'] .tile.party { border-color: #ff3fb4; box-shadow: 5px 5px 0 #2ab8c4; }
+html[data-theme='retro'] .tile.party .t { color: #ff3fb4; -webkit-text-stroke-color: #2ab8c4; }
+html[data-theme='retro'] .tile .i { color: #5ff3ff; }
+html[data-theme='retro'] .tile.party .i { color: #ff3fb4; }
+html[data-theme='retro'] .tile .s { color: var(--muted); }
+html[data-theme='retro'] .btn { background: #ff3fb4; color: #1a0630; border: 2px solid #1a0630; box-shadow: 3px 3px 0 #5ff3ff; font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: .5px; }
+html[data-theme='retro'] .btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #5ff3ff; }
+html[data-theme='retro'] .btn.ghost { background: rgba(26,6,48,.75); color: #5ff3ff; border: 2px solid #5ff3ff; box-shadow: none; }
+html[data-theme='retro'] .btn.ghost:hover { color: #ff3fb4; border-color: #ff3fb4; }
+html[data-theme='retro'] .seg button { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; font-size: 12px; }
+html[data-theme='retro'] .seg button.on { background: #5ff3ff; color: #1a0630; }
+html[data-theme='retro'] .card { border: 2px solid transparent; }
+html[data-theme='retro'] .card:hover, html[data-theme='retro'] .card.sel { border-color: #5ff3ff; box-shadow: 4px 4px 0 #c8178f; }
+html[data-theme='retro'] .card .t { -webkit-text-stroke: 0; color: #fff; font-size: 15px; }
+html[data-theme='retro'] .topbar { background: rgba(26,6,48,.85); border-bottom: 3px solid #c8178f; }
+html[data-theme='retro'] .panel, html[data-theme='retro'] .st-card { border: 2px solid #6a2a8f; }
+html[data-theme='retro'] input, html[data-theme='retro'] select, html[data-theme='retro'] textarea { background: rgba(10,2,22,.7); border: 2px solid #6a2a8f; color: #fff; }
+html[data-theme='retro'] input:focus, html[data-theme='retro'] select:focus { border-color: #5ff3ff; outline: none; }
+html[data-theme='retro'] .home-theme button.on { border-color: #ff3fb4; color: #ff3fb4; }
+html[data-theme='retro'] .res-card .score { font-size: 80px; -webkit-text-stroke-width: 4px; }
+html[data-theme='retro'] #results, html[data-theme='retro'] .party { background: transparent; }
+/* el video del juego toma el tono rosado de la pantalla */
+html[data-theme='retro'] #video { filter: saturate(1.25) contrast(1.05) brightness(.92); }
+/* logo que se "canta" de izquierda a derecha, como la letra */
+html[data-theme='retro'] .home-title { position: relative; -webkit-text-stroke-width: 7px; }
+html[data-theme='retro'] .home-title::after { content: attr(data-txt); position: absolute; inset: 0; color: #ff3fb4; -webkit-text-fill-color: #ff3fb4; -webkit-text-stroke: 7px #5ff3ff; paint-order: stroke fill;
+  text-shadow: none; clip-path: inset(0 100% 0 0); animation: retro-wipe 6s ease-in-out infinite; }
+@keyframes retro-wipe { 0%, 8% { clip-path: inset(0 100% 0 0); opacity: 1; } 55%, 85% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+/* textos de botón: la letra gruesa es ancha, que nunca se salga del botón */
+html[data-theme='retro'] .btn { font-size: 13px; letter-spacing: 0; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
+html[data-theme='retro'] .btn.big { font-size: 15px; }
+html[data-theme='retro'] .pause-actions .btn { padding-left: 10px; padding-right: 10px; }
+html[data-theme='retro'] .seg button { letter-spacing: 0; white-space: nowrap; }
+html[data-theme='retro'] .tile .t { overflow-wrap: anywhere; }
+/* deslizadores cuadrados, con los colores del tema */
+html[data-theme='retro'] input[type=range] { -webkit-appearance: none; appearance: none; height: 8px; background: #2a0b48; border: 2px solid #5ff3ff; border-radius: 0; padding: 0; }
+html[data-theme='retro'] input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 20px; background: #ff3fb4; border: 2px solid #1a0630; border-radius: 0; box-shadow: 2px 2px 0 #5ff3ff; cursor: pointer; }
+html[data-theme='retro'] input[type=checkbox] { accent-color: #ff3fb4; }
+
+/* =====================================================================
+   Detalles de personalidad de cada tema (menú principal)
+   ===================================================================== */
+/* --- Neón: el letrero parpadea de vez en cuando, como tubo viejo */
+@keyframes neon-flicker {
+  0%, 17%, 21%, 24%, 61%, 64%, 100% { opacity: 1; }
+  18%, 23%, 62% { opacity: .35; text-shadow: 0 0 4px var(--accent2); }
+}
+html[data-theme='neon'] .home-title { animation: neon-flicker 7s infinite; }
+html[data-theme='neon'] .home-sub { animation: neon-flicker 9s 2.5s infinite; }
+html[data-theme='neon'] .tile { transition: box-shadow .2s, transform .2s; }
+html[data-theme='neon'] .tile:hover { transform: translateY(-2px); box-shadow: 0 0 22px rgba(0,229,255,.75), inset 0 0 18px rgba(0,229,255,.25); }
+html[data-theme='neon'] .tile:nth-child(even):hover { box-shadow: 0 0 22px rgba(255,79,216,.75), inset 0 0 18px rgba(255,79,216,.25); }
+
+/* --- Escenario: marquesina de ampolletas alrededor del logo y focos moviéndose */
+html[data-theme='stage'] .home { position: relative; overflow: hidden; }
+html[data-theme='stage'] .home > * { position: relative; z-index: 1; }
+html[data-theme='stage'] .home::before, html[data-theme='stage'] .home::after {
+  content: ''; position: absolute; top: -8%; width: 340px; height: 125%; pointer-events: none; z-index: 0;
+  background: linear-gradient(rgba(255,222,150,.2), rgba(255,222,150,0) 85%);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); transform-origin: 50% 0; filter: blur(6px);
+  animation: stage-sway 8s ease-in-out infinite alternate;
+}
+html[data-theme='stage'] .home::before { left: 6%; }
+html[data-theme='stage'] .home::after { right: 6%; animation-delay: -4s; animation-direction: alternate-reverse; }
+@keyframes stage-sway { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+html[data-theme='stage'] .home-title { display: inline-block; padding: 14px 40px 6px; isolation: isolate; }
+html[data-theme='stage'] .home-title::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 10px; padding: 12px;
+  border: 2px solid rgba(211,155,42,.55); background-color: transparent;
+  background-image: radial-gradient(circle, #fff6d0 0 3px, rgba(255,190,80,.55) 4.5px, transparent 7px), radial-gradient(circle, #7a4a1c 0 3px, transparent 4px);
+  background-size: 22px 22px, 22px 22px; background-position: 0 0, 11px 11px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: stage-bulbs .9s steps(1) infinite;
+}
+@keyframes stage-bulbs { 50% { background-position: 11px 11px, 0 0; } }
+
+/* --- Vinilo: el disco gira y franjas setenteras bajo el título */
+html[data-theme='vinyl'] .home::before {
+  background: conic-gradient(from 0deg, rgba(255,255,255,0) 0 30deg, rgba(255,255,255,.09) 55deg, rgba(255,255,255,0) 80deg 210deg, rgba(255,255,255,.09) 235deg, rgba(255,255,255,0) 260deg),
+              repeating-radial-gradient(#1d1a1a 0 3px, #262222 3px 6px);
+  animation: vinyl-spin 3.5s linear infinite;
+}
+html[data-theme='vinyl'] .home::after {
+  background: radial-gradient(#f3e6cc 0 6px, transparent 7px), conic-gradient(from 0deg, rgba(255,248,236,.35) 0 18deg, transparent 18deg), radial-gradient(var(--accent) 0 96px, transparent 97px);
+  -webkit-mask: radial-gradient(#000 0 96px, transparent 97px); mask: radial-gradient(#000 0 96px, transparent 97px);
+  animation: vinyl-spin 3.5s linear infinite;
+}
+@keyframes vinyl-spin { to { transform: rotate(360deg); } }
+html[data-theme='vinyl'] .home-sub::after {
+  content: ''; display: block; width: 300px; height: 18px; margin: 14px auto 0; border-radius: 9px;
+  background: linear-gradient(#e2672b 0 25%, #e0a72a 25% 50%, #1f8a84 50% 75%, #8b3a3a 75%);
+}
+html[data-theme='vinyl'] .tile { transition: transform .15s; }
+html[data-theme='vinyl'] .tile:hover { transform: translateY(-3px) rotate(-.6deg); }

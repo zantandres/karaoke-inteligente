@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Karaoke</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('tema') || 'neon';</script>
+</head>
+<body>
+  <!-- Menú principal -->
+  <section id="home" class="screen active">
+    <div class="home">
+      <div class="home-title" data-txt="Karaoke">Karaoke</div>
+      <div class="home-sub" id="home-sub"></div>
+      <div class="home-grid">
+        <button class="tile big" data-go="library"><span class="i"><i data-ico="mic"></i></span><span class="t">Cantar</span><span class="d">Elige una canción y canta</span></button>
+        <button class="tile big party" data-go="party"><span class="i"><i data-ico="party"></i></span><span class="t">Modo Fiesta</span><span class="d">Rondas, puntos, desafíos y castigos</span></button>
+        <button class="tile" data-go="queue"><span class="i"><i data-ico="queue"></i></span><span class="t">Cola de pedidos</span><span class="d" id="home-queue">Pide desde tu celular</span></button>
+        <button class="tile" data-go="studio"><span class="i"><i data-ico="studio"></i></span><span class="t">Estudio</span><span class="d">Crear y editar canciones</span></button>
+        <button class="tile" data-go="profiles"><span class="i"><i data-ico="user"></i></span><span class="t">Perfiles</span><span class="d">Quién juega</span></button>
+        <button class="tile" data-go="settings"><span class="i"><i data-ico="gear"></i></span><span class="t">Ajustes</span><span class="d">Micrófonos, sonido, DJ</span></button>
+      </div>
+      <div class="home-theme"><i data-ico="palette"></i> Tema: <button data-theme-v="neon">Neón</button><button data-theme-v="stage">Escenario</button><button data-theme-v="vinyl">Vinilo</button><button data-theme-v="retro">Clásico</button></div>
+    </div>
+  </section>
+
+  <!-- Modo Fiesta: preparación -->
+  <section id="party-setup" class="screen">
+    <header class="topbar"><button class="btn ghost" data-go="home">← Menú</button><h1><i data-ico="party"></i> Modo Fiesta</h1></header>
+    <div class="party-setup">
+      <div class="st-card">
+        <h2>¿Quiénes juegan?</h2>
+        <p class="muted small">Toca los perfiles que participan (mínimo 2). Para alguien sin perfil, escríbelo abajo.</p>
+        <div class="pf-pick big" id="pt-players"></div>
+        <div class="row" style="margin-top:10px"><input id="pt-guest" placeholder="Agregar invitado (nombre)" style="flex:1"><button class="btn ghost" id="pt-guest-add">＋</button></div>
+      </div>
+      <div class="st-card">
+        <h2>Reglas</h2>
+        <label>Rondas</label>
+        <div class="seg" id="pt-rounds"><button data-v="2">2</button><button data-v="3" class="on">3</button><button data-v="5">5</button><button data-v="8">8</button></div>
+        <label>Tipo</label>
+        <div class="seg" id="pt-mode"><button data-v="solo" class="on">🎤 Por turnos</button><button data-v="duel">⚔ Duelos (2 a la vez)</button></div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="pt-challenges" checked> 🎲 Desafíos sorpresa (puntos dobles, duelos a muerte…)</label>
+        <label class="check"><input type="checkbox" id="pt-punish" checked> 🍻 Castigos para quien pierda un desafío</label>
+        <textarea id="pt-punish-list" rows="4" placeholder="Un castigo por línea"></textarea>
+        <div class="row end"><span class="cr-error" id="pt-err"></span><button class="btn big" id="pt-start">¡Empezar la fiesta! 🎉</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modo Fiesta: turno y puntajes -->
+  <section id="party" class="screen">
+    <div class="party">
+      <div class="pt-head"><span id="pt-round"></span><button class="btn ghost sm" id="pt-quit">Terminar fiesta</button></div>
+      <div class="pt-main">
+        <div class="pt-turn" id="pt-turn"></div>
+        <div class="pt-board"><h3>Tabla</h3><div id="pt-board"></div></div>
+      </div>
+      <div class="pt-dj hidden" id="pt-dj"><span class="tag">🎙️ DJ Mariana</span><span class="t"></span></div>
+      <div class="row center"><button class="btn big" id="pt-go"></button></div>
+    </div>
+  </section>
+
+  <!-- Biblioteca -->
+  <section id="library" class="screen">
+    <header class="topbar">
+      <button class="btn ghost icon-btn" data-go="home" title="Menú principal"><i data-ico="home"></i></button>
+      <h1 class="brand">Karaoke</h1>
+      <input id="search" type="search" placeholder="Buscar canción o artista…" autocomplete="off">
+      <div class="seg" id="view-switch" title="Cómo ver las canciones">
+        <button data-view="grid" title="Cuadrícula"><i data-ico="grid"></i></button><button data-view="carousel" title="Carrusel"><i data-ico="carousel"></i></button><button data-view="list" title="Lista"><i data-ico="list"></i></button>
+      </div>
+      <button id="btn-random" class="btn"><i data-ico="dice"></i> Aleatoria</button>
+      <button id="btn-queue" class="btn ghost"><i data-ico="queue"></i> Cola <span id="queue-count" class="count"></span></button>
+      <button id="btn-profiles" class="btn ghost" title="Perfiles de jugadores"><i data-ico="user"></i> Perfiles</button>
+      <button id="btn-create" class="btn ghost" title="Crear una canción nueva desde un video"><i data-ico="studio"></i> Estudio</button>
+      <button id="btn-settings" class="btn ghost" title="Ajustes"><i data-ico="gear"></i> Ajustes</button>
+      <button id="btn-mute" class="btn ghost icon-btn" title="Silenciar la música del menú"></button>
+      <button id="btn-fullscreen" class="btn ghost icon-btn" title="Pantalla completa (F11)"><i data-ico="full"></i></button>
+    </header>
+    <div id="lib-info" class="lib-info"></div>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <!-- Estudio: crear y editar canciones -->
+  <section id="studio" class="screen">
+    <header class="topbar studio-bar">
+      <button class="btn ghost" id="st-back">← Biblioteca</button>
+      <h1 id="st-heading">Estudio</h1>
+      <nav class="steps" id="st-steps">
+        <button data-step="1">1 · Archivo</button><button data-step="2">2 · Letra</button><button data-step="3">3 · Generar</button><button data-step="4">4 · Revisar y editar</button>
+      </nav>
+    </header>
+
+    <!-- Paso 1 -->
+    <div class="st-pane" data-pane="1">
+      <div class="st-home">
+        <div class="st-card">
+          <h2>▶ Buscar en YouTube</h2>
+          <p class="muted small">Escribe la canción (o pega el link del video).</p>
+          <div class="row"><input id="yt-q" placeholder="Ej: Alex Ubago Me arrepiento" style="flex:1"><button class="btn" id="yt-go">Buscar</button></div>
+          <div id="yt-results" class="yt-results"></div>
+        </div>
+        <div class="st-side-col">
+          <div class="st-card">
+            <h2>📁 O usa un archivo que ya tienes</h2>
+            <div class="row"><button class="btn" id="cr-pick">Elegir archivo…</button><span id="cr-file" class="muted small">Ningún archivo elegido</span></div>
+            <div class="st-grid">
+              <div><label>Artista</label><input id="cr-artist" placeholder="Se completa solo"></div>
+              <div><label>Título</label><input id="cr-title" placeholder="Se completa solo"></div>
+            </div>
+            <label>Tipo de canción</label>
+            <div class="seg" id="cr-mode"><button data-v="auto" class="on">Detectar solo</button><button data-v="canto">Cantada</button><button data-v="rap">Rap</button></div>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="cr-duet"> 👥 Es dueto (al revisar eliges quién canta cada frase)</label>
+            <div class="row end"><span class="cr-error" data-err="1"></span>
+              <button class="btn ghost" data-next="2">Revisar la letra primero →</button>
+              <button class="btn" id="cr-auto">✨ Todo automático</button>
+            </div>
+          </div>
+          <div class="st-card">
+            <h2>✏ Editar una que ya tienes</h2>
+            <input id="ed-q" placeholder="Buscar en tu biblioteca…">
+            <div id="ed-list" class="ed-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paso 2 -->
+    <div class="st-pane" data-pane="2">
+      <div class="st-card wide">
+        <div class="st-lyrics">
+          <div>
+            <h2>La letra</h2>
+            <p class="muted small">Tiene que ser la de <b>esta misma versión</b> de la canción (la marcada con ✓ dura lo mismo que tu video). Una línea por frase, tal como se canta, con las repeticiones incluidas.</p>
+            <button class="btn ghost" id="cr-search">🔎 Buscar letra en internet</button>
+            <div id="cr-results" class="cr-results"></div>
+          </div>
+          <div>
+            <textarea id="cr-lyrics" placeholder="Pega o busca la letra aquí…" spellcheck="false"></textarea>
+            <p class="muted small" id="cr-count"></p>
+            <p class="muted small">👥 <b>¿Es dueto?</b> Pega la letra marcada con quién canta cada parte (como en Genius): <code>[Verso 1: Luciano Pereyra]</code>, <code>[Soledad]</code>, <code>[Coro: Ambos]</code>. Si viene así, se arma como dueto solo.</p>
+          </div>
+        </div>
+        <div class="row end"><span class="cr-error" data-err="2"></span><button class="btn ghost" data-next="1">← Atrás</button><button class="btn big" data-next="3">Siguiente: generar →</button></div>
+      </div>
+    </div>
+
+    <!-- Paso 3 -->
+    <div class="st-pane" data-pane="3">
+      <div class="st-card">
+        <h2 id="cr-gen-title">Generar la canción</h2>
+        <p class="muted" id="cr-gen-desc">Se va a separar la voz, ubicar cada sílaba en el tiempo y detectar las notas. Tarda 1 a 2 minutos.</p>
+        <div id="cr-progress" class="cr-progress">
+          <div class="bar"><i id="cr-bar"></i></div>
+          <div id="cr-step"></div>
+        </div>
+        <div class="row end"><span class="cr-error" data-err="3"></span><button class="btn ghost" data-next="2">← Atrás</button><button class="btn big" id="cr-go">Generar canción</button><button class="btn big hidden" data-next="4" id="cr-toedit">Revisar y editar →</button></div>
+      </div>
+    </div>
+
+    <!-- Paso 4: editor -->
+    <div class="st-pane editor" data-pane="4" id="editor">
+      <div class="ed-toolbar">
+        <span class="ed-title"></span>
+        <button class="btn ed-play" title="Reproducir / pausa (Espacio)">▶ / ⏸</button>
+        <button class="btn ghost ed-line" title="Escuchar la línea elegida (L)">🔁 Línea</button>
+        <select class="ed-source" title="Qué escuchar">
+          <option value="original">Escuchar: canción</option><option value="vocals">Escuchar: solo la voz</option><option value="instrumental">Escuchar: sin voz</option>
+        </select>
+        <label class="check" title="Suena un tono con cada nota escrita (T)"><input type="checkbox" class="ed-tones" checked> 🎹 Tonos</label>
+        <span class="ed-trackbox">Voz: <select class="ed-track"></select></span>
+        <span class="sep"></span>
+        <button class="btn ghost ed-zoomout" title="Alejar (Ctrl + rueda)">－</button><button class="btn ghost ed-zoomin" title="Acercar (Ctrl + rueda)">＋</button>
+        <button class="btn ghost ed-add" title="Nota nueva donde está la reproducción (N)">＋ Nota</button>
+        <button class="btn ghost ed-undo" title="Deshacer (Ctrl+Z)">↶</button><button class="btn ghost ed-redo" title="Rehacer (Ctrl+Y)">↷</button>
+        <button class="btn ed-save" title="Guardar (Ctrl+S)">💾 Guardar</button>
+        <button class="btn ghost ed-rebuild" title="Volver a generar con todas las mejoras (respalda la versión actual)">♻ Rehacer con lo aprendido</button>
+        <button class="btn ghost ed-test">🎤 Probar cantando</button>
+      </div>
+      <div class="ed-body">
+        <div class="ed-main">
+          <div class="ed-review">
+            <div class="rv-top">
+              <span class="rv-count"></span>
+              <span class="rv-flag"></span>
+            </div>
+            <div class="rv-line"></div>
+            <div class="rv-actions">
+              <button class="btn ghost rv-prev" title="Línea anterior">◀ Anterior</button>
+              <button class="btn rv-play" title="Escuchar esta línea (L)">▶ Escuchar línea</button>
+              <button class="btn rv-ok" title="Pasar a la siguiente (Enter)">✓ Está bien, siguiente ▶</button>
+              <span class="rv-duo"></span>
+              <span class="rv-fixes">
+                <span class="muted small">Toda la línea:</span>
+                <button class="btn ghost sm rv-early" title="Las notas llegan tarde: moverlas antes">⏪ Antes</button>
+                <button class="btn ghost sm rv-late" title="Las notas llegan antes de tiempo: moverlas después">Después ⏩</button>
+                <button class="btn ghost sm rv-up" title="Subir todas las notas de la línea">▲ Más aguda</button>
+                <button class="btn ghost sm rv-down" title="Bajar todas las notas de la línea">▼ Más grave</button>
+              </span>
+            </div>
+          </div>
+          <canvas class="ed-canvas"></canvas>
+          <canvas class="ed-overview" title="Haz clic para reproducir desde ese punto (arrastra para recorrer)"></canvas>
+          <div class="ed-transport">
+            <button class="btn ghost sm ed-from-start" title="Reproducir desde el inicio de la canción (Inicio)">⏮ Inicio</button>
+            <button class="btn ghost sm ed-from-line" title="Reproducir desde el comienzo de la línea elegida">▶ Desde la línea</button>
+            <button class="btn ghost sm ed-from-note" title="Reproducir desde la sílaba elegida">▶ Desde la sílaba</button>
+            <button class="btn sm ed-syl" title="Escuchar SOLO la sílaba (o las notas) elegidas: ¿se canta eso justo ahí? (P)">🔊 Sílaba</button>
+            <label class="check" title="Reproducir a media velocidad (sin cambiar el tono)"><input type="checkbox" class="ed-slow"> 🐢 Lento</label>
+            <span class="ed-time muted small">0:00 / 0:00</span>
+          </div>
+          <div class="ed-foot">
+            <span class="ed-melody-msg muted small"></span>
+            <span class="ed-shift">Correr toda la letra: <button class="btn ghost sm" data-ms="-100">◀◀ 0,1 s</button><button class="btn ghost sm" data-ms="-10">◀ 0,01 s</button><button class="btn ghost sm" data-ms="10">0,01 s ▶</button><button class="btn ghost sm" data-ms="100">0,1 s ▶▶</button></span>
+            <span class="ed-stat muted small"></span>
+          </div>
+        </div>
+        <aside class="ed-side">
+          <h3>Nota</h3>
+          <div class="ed-note"></div>
+          <h3>Líneas</h3>
+          <div class="ed-lines"></div>
+          <details class="ed-help"><summary>Atajos de teclado</summary>
+            <p><b>Espacio</b> reproducir · <b>L</b> escuchar línea · <b>Tab</b> siguiente nota<br>
+            <b>← →</b> mover · <b>Shift+← →</b> alargar/acortar · <b>↑ ↓</b> subir/bajar nota (Shift: octava)<br>
+            <b>S</b> dividir · <b>M</b> unir con la siguiente · <b>B</b> salto de línea · <b>N</b> nota nueva<br>
+            <b>G</b> dorada · <b>R</b> rap · <b>F</b> libre · <b>Supr</b> borrar · <b>Enter</b> editar sílaba<br>
+            <b>Ctrl+Z / Ctrl+Y</b> deshacer/rehacer · <b>Ctrl+S</b> guardar · <b>Ctrl+rueda</b> zoom<br>
+            <b>P</b> escuchar solo la sílaba elegida · <b>Inicio</b> desde el principio · clic en la barra de abajo: reproducir desde ahí<br>
+            <b>Arrastrar el fondo</b> moverse por la canción · <b>Shift+arrastrar</b> elegir varias notas con un recuadro</p>
+            <p>La línea <span style="color:#ff7850">naranja</span> es la melodía real del cantante: las notas deberían quedar encima de ella.</p>
+            <p><b>Cómo revisar:</b> escucha cada línea (con 🎹 Tonos activado suena la nota escrita). Si suena bien, "Está bien, siguiente". Si las notas llegan tarde o temprano, usa Antes/Después. Si una sílaba está mal, haz clic en ella y corrígela.</p>
+          </details>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- Partida -->
+  <section id="play" class="screen">
+    <div class="stage">
+      <img id="bg-cover" alt="">
+      <video id="video" muted playsinline preload="auto"></video>
+      <div id="video-note" class="video-note"></div>
+      <canvas id="canvas"></canvas>
+    </div>
+    <audio id="audio" preload="auto"></audio>
+    <audio id="audio-voice" preload="auto"></audio>
+    <div id="dj-banner" class="dj-banner hidden"><span class="tag">🎙️ DJ Mariana</span><span class="t"></span></div>
+    <div id="pause" class="overlay hidden">
+      <div class="panel pause-panel">
+        <div class="pause-actions">
+          <h2>Pausa</h2>
+          <button class="btn big" data-act="resume">Continuar</button>
+          <button class="btn big ghost" data-act="restart">Empezar de nuevo</button>
+          <button class="btn big ghost" data-act="finish">Terminar y ver puntaje</button>
+          <button class="btn big ghost" data-act="exit">Salir a la biblioteca</button>
+        </div>
+        <div class="pause-sound">
+          <h3>Sonido</h3>
+          <div id="pause-sound"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resultados -->
+  <section id="results" class="screen">
+    <div class="results-wrap">
+      <h2 id="res-title"></h2>
+      <div id="res-cards" class="res-cards"></div>
+      <div id="res-records" class="res-records"></div>
+      <div id="res-dj" class="res-dj hidden"><span class="tag">🎙️ DJ Mariana</span><span class="t"></span></div>
+      <div id="res-qr" class="res-qr hidden"><div class="qr"></div><div><b>¡Pide tu canción!</b><div class="muted small u"></div></div></div>
+      <div class="row center">
+        <button id="res-next" class="btn big hidden"></button>
+        <button id="res-again" class="btn big ghost">Cantar de nuevo</button>
+        <button id="res-back" class="btn big">Volver a la biblioteca</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Preparar la canción -->
+  <div id="setup" class="overlay hidden">
+    <div class="panel wide">
+      <div class="setup-head">
+        <img id="setup-cover" alt="">
+        <div>
+          <h2 id="setup-title"></h2>
+          <p id="setup-artist" class="muted"></p>
+          <p id="setup-video" class="muted small"></p>
+          <div id="setup-record" class="top-box"></div>
+        </div>
+      </div>
+      <div class="setup-cols">
+        <div>
+          <div class="field hidden" id="setup-duet-field">
+            <label>Dueto</label>
+            <div class="seg" id="setup-duet"><button data-v="separate">👥 Cada uno su parte</button><button data-v="together">🎤 Juntos, un puntaje</button><button data-v="one">🎙️ Canto una parte</button></div>
+          </div>
+          <div class="field">
+            <label>Jugadores</label>
+            <div class="seg" id="setup-count">
+              <button data-n="1">1</button><button data-n="2">2</button>
+            </div>
+          </div>
+          <div id="setup-players" class="players"></div>
+        </div>
+        <div class="field">
+          <label>Sonido</label>
+          <div id="setup-sound"></div>
+        </div>
+      </div>
+      <div class="row end">
+        <span id="setup-from-queue" class="muted small"></span>
+        <button class="btn ghost" id="setup-edit" title="Abrir en el editor">✏ Editar</button>
+        <button class="btn ghost" id="setup-cancel">Cancelar</button>
+        <button class="btn ghost" id="setup-enqueue">+ A la cola</button>
+        <button class="btn big" id="setup-go">¡Cantar! ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cola de canciones -->
+  <div id="queue" class="overlay hidden">
+    <div class="panel wide queue-panel">
+      <div>
+        <div class="row" style="justify-content:space-between">
+          <h2>📋 Cola de canciones</h2>
+          <div class="row">
+            <label class="check" title="Al terminar una canción, pasa sola a la siguiente"><input type="checkbox" id="queue-auto"> Avanzar solo</label>
+            <button class="btn" id="queue-start">▶ Empezar</button>
+          </div>
+        </div>
+        <div id="queue-list" class="queue-list"></div>
+      </div>
+      <div class="qr-box">
+        <h3>Pide desde tu celular</h3>
+        <div id="qr"></div>
+        <p id="qr-url" class="muted small"></p>
+        <p class="muted small">El celular tiene que estar en el mismo Wi-Fi que este PC.</p>
+      </div>
+      <div class="row end full"><button class="btn" id="queue-close">Cerrar</button></div>
+    </div>
+  </div>
+
+  <!-- Presentación del DJ -->
+  <div id="dj" class="dj hidden">
+    <img id="dj-cover" alt="">
+    <div class="dj-text">
+      <div class="dj-tag">🎙️ DJ Mariana</div>
+      <div id="dj-title" class="dj-title"></div>
+      <div id="dj-artist" class="dj-artist"></div>
+      <div id="dj-singers" class="dj-singers"></div>
+      <div id="dj-line" class="dj-line"></div>
+      <div class="muted small">Enter para saltar</div>
+    </div>
+  </div>
+  <audio id="dj-audio"></audio>
+
+  <!-- Perfiles -->
+  <div id="profiles" class="overlay hidden">
+    <div class="panel wide">
+      <div class="row" style="justify-content:space-between"><h2>👤 Perfiles</h2><button class="btn" id="pf-close">Listo</button></div>
+      <div id="pf-grid" class="pf-grid"></div>
+    </div>
+  </div>
+  <div id="pf-edit" class="overlay hidden">
+    <div class="panel small pf-form">
+      <h2 id="pf-title">Nuevo perfil</h2>
+      <div class="pf-photo"><img id="pf-img" alt=""><video id="pf-cam" autoplay playsinline muted class="hidden"></video><span id="pf-ph">👤</span></div>
+      <div class="row center">
+        <button class="btn ghost" id="pf-camera">📷 Cámara</button>
+        <button class="btn ghost hidden" id="pf-shot">⚪ Tomar foto</button>
+        <label class="btn ghost" style="cursor:pointer">📁 Archivo<input type="file" id="pf-file" accept="image/*" hidden></label>
+      </div>
+      <input id="pf-name" placeholder="Nombre" maxlength="24">
+      <div class="row end"><span class="cr-error" id="pf-err"></span><button class="btn ghost" id="pf-cancel">Cancelar</button><button class="btn" id="pf-save">Guardar</button></div>
+    </div>
+  </div>
+
+  <!-- Ajustes -->
+  <div id="settings" class="overlay hidden">
+    <div class="panel">
+      <h2>Ajustes</h2>
+      <div class="field">
+        <label>Tema visual</label>
+        <div class="seg theme-pick" id="set-theme"><button data-v="neon">Bar de neón</button><button data-v="stage">Escenario</button><button data-v="vinyl">Vinilo</button><button data-v="retro">Karaoke clásico</button></div>
+      </div>
+      <div class="field">
+        <label>Carpeta de canciones</label>
+        <div class="row">
+          <input id="set-dir" type="text" readonly>
+          <button class="btn ghost" id="set-pick">Cambiar…</button>
+          <button class="btn ghost" id="set-rescan">Volver a leer</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Retraso del micrófono: <b id="set-delay-v"></b> ms</label>
+        <input id="set-delay" type="range" min="0" max="400" step="10">
+        <p class="muted small">Súbelo si sientes que cantas a tiempo pero el juego te marca tarde (pasa con micrófonos inalámbricos o Bluetooth).</p>
+      </div>
+      <div class="field">
+        <label>DJ Mariana</label>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="set-dj"> Presenta cada canción y comenta el puntaje</label>
+          <select id="set-dj-voice"></select>
+          <button class="btn ghost" id="set-dj-test">▶ Probar voz</button>
+        </div>
+        <div class="dj-grid">
+          <label for="set-interlude">Fondo mientras presenta</label>
+          <select id="set-interlude">
+            <option value="dynamic">Dinámico (sobre la intro si es larga; si no, la canción anterior)</option>
+            <option value="previous">Siempre la canción anterior</option>
+            <option value="ambient">Ambiente de público</option>
+            <option value="silence">Silencio</option>
+          </select>
+          <label for="set-handover">Pausa para cambiar de cantante</label>
+          <select id="set-handover"><option value="0">Sin pausa</option><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option></select>
+        </div>
+        <details class="pron">
+          <summary>Pronunciaciones <span class="muted small">(cómo debe decir nombres difíciles)</span></summary>
+          <p class="muted small">Si dice mal un artista o palabra, escribe cómo suena en español (con tilde donde va el acento). Ej: Paramore → Páramor.</p>
+          <div id="pron-list"></div>
+          <div class="pron-row">
+            <input id="pron-esc" placeholder="Se escribe (ej: Paramore)">
+            <input id="pron-dice" placeholder="Se dice (ej: Páramor)">
+            <button class="btn ghost icon-btn" id="pron-test" title="Escuchar cómo suena">▶</button>
+            <button class="btn" id="pron-add">Agregar</button>
+          </div>
+        </details>
+      </div>
+      <div class="field">
+        <label>Micrófonos</label>
+        <div id="set-mics" class="players"></div>
+      </div>
+      <div class="field">
+        <label>Sonido</label>
+        <div id="set-sound"></div>
+      </div>
+      <div class="field">
+        <label>Cola</label>
+        <label class="check"><input type="checkbox" id="set-auto"> Avanzar solo: al terminar una canción, pasa a la siguiente de la cola</label>
+      </div>
+      <div class="row end">
+        <button class="btn" id="set-close">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "karaoke",
+  "version": "0.1.0",
+  "description": "Karaoke compatible con canciones UltraStar",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

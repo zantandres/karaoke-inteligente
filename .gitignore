@@ -1,0 +1,21 @@
+# Canciones y datos personales (cada uno crea/baja las suyas)
+Canciones/
+Datos/
+Diseño/
+
+# Herramientas pesadas: se instalan/descargan siguiendo el README
+Herramientas/py/
+Herramientas/py-voz/
+Herramientas/voces/
+Herramientas/modelos/
+ffmpeg/
+
+# Dependencias y basura
+node_modules/
+__pycache__/
+*.pyc
+*.bak
+*.log
+.DS_Store
+Thumbs.db
+dist/

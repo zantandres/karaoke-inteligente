@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b14">
+<title>🎤 Pedir canción</title>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/themes.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem('tema') || 'neon';
+fetch('/api/public/tema').then((r) => r.json()).then((t) => { document.documentElement.dataset.theme = t.theme; localStorage.setItem('tema', t.theme); }).catch(() => {});</script>
+<style>
+  :root { --bg:#0b0b14; --panel:#161624; --panel2:#1f1f33; --line:#2c2c45; --text:#f2f2f7; --muted:#9a9ab5; --accent:#3fb6ff; --accent2:#ff5d8f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 14px 14px 8px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 20px; margin: 0 0 10px; font-family: var(--font-display, inherit); }
+  html[data-theme='neon'] h1 { color: var(--accent2); text-shadow: 0 0 10px var(--accent2); }
+  html[data-theme='stage'] h1 { font-size: 26px; letter-spacing: 1.5px; font-weight: 400; color: var(--gold); }
+  html[data-theme='vinyl'] h1 { color: var(--accent); }
+  html[data-theme='retro'] h1 { font-family: var(--font-display); text-transform: uppercase; color: #5ff3ff; -webkit-text-stroke: 1.5px #c8178f; paint-order: stroke fill; }
+  .go, .tabs button.on, .seg button.on { font-family: var(--font-display, inherit); }
+  html[data-theme] .song, html[data-theme] .sheet .box, html[data-theme] input, html[data-theme] .tabs button, html[data-theme] .seg button, html[data-theme] .go { border-radius: var(--r, 12px); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-weight: 700; font-size: 15px; }
+  .tabs button.on { background: var(--accent); color: #031522; border-color: var(--accent); }
+  input { width: 100%; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
+  main { padding: 10px 14px 100px; }
+  .song { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; background: var(--panel); margin-bottom: 8px; width: 100%; border: 0; color: inherit; text-align: left; font: inherit; }
+  .song img, .song .ph { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; background: #222; flex: none; display: flex; align-items: center; justify-content: center; color: #555; }
+  .song .t { font-weight: 700; }
+  .song .a { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .badge { background: var(--accent2); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; margin-left: 6px; vertical-align: middle; }
+  .num { width: 30px; text-align: center; font-weight: 900; color: var(--accent); font-size: 18px; flex: none; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 10px; line-height: 1.5; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; z-index: 10; }
+  .sheet .box { background: var(--panel); width: 100%; border-radius: 20px 20px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .sheet h2 { margin: 0 0 4px; font-size: 20px; }
+  .sheet p { margin: 0 0 14px; color: var(--muted); }
+  .sheet label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-weight: 700; font-size: 15px; }
+  .seg button.on { background: var(--accent); color: #031522; }
+  .go { width: 100%; margin-top: 18px; padding: 15px; border-radius: 14px; border: 0; background: var(--accent); color: #031522; font-weight: 800; font-size: 18px; }
+  .cancel { width: 100%; margin-top: 8px; padding: 12px; border-radius: 14px; border: 0; background: transparent; color: var(--muted); font-size: 16px; }
+  .toast { position: fixed; left: 14px; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); background: #1f8f4e; color: #fff; padding: 14px; border-radius: 12px; font-weight: 700; text-align: center; z-index: 20; transition: opacity .3s; }
+  .hidden { display: none !important; }
+  .yt { margin-top: 14px; background: var(--panel); border-radius: 14px; padding: 12px; }
+  .yt h3 { margin: 0 0 4px; font-size: 16px; }
+  .yt p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .yt-btn { width: 100%; padding: 12px; border-radius: 12px; border: 1px dashed var(--accent); background: transparent; color: var(--accent); font-weight: 700; font-size: 15px; margin-top: 6px; }
+  .ytr { display: flex; gap: 10px; align-items: center; padding: 6px; border-radius: 10px; background: var(--panel2); margin-bottom: 6px; width: 100%; border: 0; color: inherit; text-align: left; font: inherit; }
+  .ytr img { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; flex: none; }
+  .ytr .t { font-weight: 700; font-size: 14px; }
+  .ytr .a { color: var(--muted); font-size: 12px; }
+  .pend { color: var(--accent); }
+  .me { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 30px; padding: 4px 14px 4px 4px; color: inherit; font: inherit; font-weight: 700; margin-bottom: 10px; }
+  .me img, .me .ph, .pf img, .pf .ph { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #333; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .pfs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; max-height: 45vh; overflow-y: auto; }
+  .pf { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--panel2); border: 2px solid transparent; border-radius: 14px; padding: 10px 4px; color: inherit; font: inherit; font-size: 13px; font-weight: 700; }
+  .pf img, .pf .ph { width: 58px; height: 58px; font-size: 22px; }
+  .pf.on { border-color: var(--accent); }
+  .shot { width: 140px; height: 140px; border-radius: 50%; object-fit: cover; display: block; margin: 8px auto; background: #222; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎤 Karaoke · Pedir canción</h1>
+  <button class="me" id="me-btn"><span class="ph">👤</span><span id="me-name">¿Quién eres? Toca aquí</span></button>
+  <div class="tabs"><button data-tab="songs" class="on">Canciones</button><button data-tab="queue">Cola <span id="qcount"></span></button></div>
+  <input id="q" type="search" placeholder="Buscar canción o artista…" autocomplete="off">
+</header>
+<main>
+  <div id="songs"></div>
+  <div id="yt" class="yt hidden">
+    <h3>¿No está la canción?</h3>
+    <p>Búscala en YouTube: se prepara sola en un par de minutos y entra a la cola.</p>
+    <button class="yt-btn" id="yt-go">▶ Buscar "<span id="yt-q"></span>" en YouTube</button>
+    <div id="yt-res" style="margin-top:10px"></div>
+  </div>
+  <div id="queue" class="hidden"></div>
+</main>
+
+<div id="sheet" class="sheet hidden">
+  <div class="box">
+    <h2 id="s-title"></h2>
+    <p id="s-artist"></p>
+    <div class="seg" id="s-mode"><button data-n="1" class="on">Solo</button><button data-n="2">Dueto</button></div>
+    <label>¿Quién canta?</label>
+    <input id="s-n1" placeholder="Tu nombre" maxlength="24" autocomplete="off">
+    <input id="s-n2" placeholder="Nombre de tu pareja de dueto" maxlength="24" autocomplete="off" class="hidden" style="margin-top:8px">
+    <label>¿Quieres escuchar la voz original del cantante?</label>
+    <div class="seg" id="s-voice">
+      <button data-v="instrumental" class="on">No</button><button data-v="help">Solo si me pierdo</button><button data-v="guide">Bajita</button><button data-v="original">Sí</button>
+    </div>
+    <div id="s-lyr-box" class="hidden">
+      <label>¿Es dueto? (opcional) Pega la letra de Genius, con las marcas de quién canta</label>
+      <textarea id="s-lyr" rows="4" placeholder="[Verso: Luciano Pereyra]&#10;Una calle, un café…" style="width:100%;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text)"></textarea>
+    </div>
+    <button class="go" id="s-go">¡Pedir! 🎶</button>
+    <button class="cancel" id="s-cancel">Cancelar</button>
+  </div>
+</div>
+<div id="pf-sheet" class="sheet hidden">
+  <div class="box">
+    <h2>¿Quién eres?</h2>
+    <div class="pfs" id="pf-list"></div>
+    <button class="cancel" id="pf-new-btn" style="color:var(--accent);font-weight:700">＋ Crear mi perfil</button>
+    <div id="pf-new" class="hidden">
+      <img id="pf-shot" class="shot hidden" alt="">
+      <label class="go" style="display:block;text-align:center;background:var(--panel2);color:var(--text);font-size:16px">📷 Sacarme una foto<input type="file" id="pf-file" accept="image/*" capture="user" hidden></label>
+      <input id="pf-name" placeholder="Tu nombre" maxlength="24" style="margin-top:10px">
+      <button class="go" id="pf-save">Crear perfil</button>
+    </div>
+    <button class="cancel" id="pf-close">Cerrar</button>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+let songs = [], queue = [], chosen = null, mode = 1, voice = localStorage.getItem('voz') || 'instrumental';
+function setVoice(v) {
+  voice = v;
+  document.querySelectorAll('#s-voice button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+}
+document.querySelector('#s-voice').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setVoice(b.dataset.v); });
+
+async function load() {
+  songs = await (await fetch('/api/public/songs')).json();
+  render();
+}
+function cover(s) { return s.cover ? `<img src="${esc(s.cover)}" loading="lazy" alt="">` : '<div class="ph">♪</div>'; }
+function render() {
+  const q = norm($('#q').value.trim());
+  const list = q ? songs.filter((s) => norm(`${s.artist} ${s.title}`).includes(q)) : songs;
+  $('#songs').innerHTML = list.length
+    ? list.slice(0, 300).map((s) => `<button class="song" data-id="${s.id}">${cover(s)}<div><div class="t">${esc(s.title)}${s.duet ? '<span class="badge">DUETO</span>' : ''}</div><div class="a">${esc(s.artist)}${s.year ? ' · ' + s.year : ''}</div></div></button>`).join('')
+    : '<div class="empty">No encontré esa canción 😕</div>';
+  $('#queue').innerHTML = queue.length
+    ? queue.map((it, i) => `<div class="song"><div class="num">${i + 1}</div>${cover(it)}<div><div class="t">${it.pending ? '⏳ ' : ''}${esc(it.title)}</div><div class="a ${it.pending ? 'pend' : ''}">${it.pending ? `Preparándose… ${Math.round((it.progress || 0) * 100)} %` : esc(it.artist)}</div><div class="a">🎤 ${esc(it.singers.join(' y '))}${it.audioMode === 'original' ? ' · con voz' : it.audioMode === 'guide' ? ' · voz bajita' : it.audioMode === 'help' ? ' · con ayuda' : ''}</div></div></div>`).join('')
+    : '<div class="empty">La cola está vacía.<br>¡Pide la primera!</div>';
+  $('#qcount').textContent = queue.length ? `(${queue.length})` : '';
+  renderYt();
+}
+$('#q').addEventListener('input', () => { render(); $('#yt-res').innerHTML = ''; });
+// YouTube: cuando la canción no está en la biblioteca
+let ytList = [], ytPick = null;
+function renderYt() {
+  const q = $('#q').value.trim();
+  $('#yt').classList.toggle('hidden', q.length < 3 || !$('#queue').classList.contains('hidden'));
+  $('#yt-q').textContent = q;
+}
+$('#yt-go').addEventListener('click', async () => {
+  $('#yt-res').innerHTML = '<p>Buscando…</p>';
+  const r = await (await fetch('/api/public/youtube', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: $('#q').value.trim() }) })).json();
+  ytList = r.results || [];
+  const mmss = (d) => (d ? `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}` : '');
+  $('#yt-res').innerHTML = ytList.length ? ytList.map((x, i) => `<button class="ytr" data-i="${i}"><img src="${esc(x.thumb)}" alt=""><div><div class="t">${esc(x.title)}</div><div class="a">${esc(x.channel)} · ${mmss(x.duration)}</div></div></button>`).join('') : '<p>Sin resultados 😕</p>';
+});
+$('#yt-res').addEventListener('click', (e) => {
+  const b = e.target.closest('.ytr');
+  if (!b) return;
+  ytPick = ytList[+b.dataset.i];
+  chosen = null;
+  $('#s-lyr').value = '';
+  $('#s-lyr-box').classList.remove('hidden');
+  $('#s-title').textContent = ytPick.title;
+  $('#s-artist').textContent = 'Se prepara sola desde YouTube (un par de minutos)';
+  setMode(1);
+  $('#s-n1').value = profiles.find((p) => p.id === meId)?.name || localStorage.getItem('nombre') || '';
+  setVoice(voice);
+  $('#sheet').classList.remove('hidden');
+});
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  $('#songs').classList.toggle('hidden', b.dataset.tab !== 'songs');
+  $('#queue').classList.toggle('hidden', b.dataset.tab !== 'queue');
+  $('#q').classList.toggle('hidden', b.dataset.tab !== 'songs');
+  renderYt();
+});
+$('#songs').addEventListener('click', (e) => {
+  const b = e.target.closest('.song'); if (!b) return;
+  chosen = songs.find((s) => s.id === b.dataset.id);
+  ytPick = null;
+  $('#s-lyr-box').classList.add('hidden');
+  $('#s-title').textContent = chosen.title;
+  $('#s-artist').textContent = chosen.artist;
+  setMode(chosen.duet ? 2 : 1);
+  $('#s-n1').value = profiles.find((p) => p.id === meId)?.name || localStorage.getItem('nombre') || '';
+  setVoice(voice);
+  $('#sheet').classList.remove('hidden');
+});
+function setMode(n) {
+  mode = n;
+  document.querySelectorAll('#s-mode button').forEach((x) => x.classList.toggle('on', +x.dataset.n === n));
+  $('#s-n2').classList.toggle('hidden', n !== 2);
+}
+$('#s-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.n); });
+$('#s-cancel').addEventListener('click', () => $('#sheet').classList.add('hidden'));
+$('#s-go').addEventListener('click', async () => {
+  const n1 = $('#s-n1').value.trim(), n2 = $('#s-n2').value.trim();
+  if (!n1) { $('#s-n1').focus(); return; }
+  localStorage.setItem('nombre', n1);
+  localStorage.setItem('voz', voice);
+  const singers = mode === 2 && n2 ? [n1, n2] : [n1];
+  const me = profiles.find((p) => p.id === meId);
+  const partner = profiles.find((p) => p.name.toLowerCase() === n2.toLowerCase());
+  const profileIds = [me && me.name === n1 ? me.id : profiles.find((p) => p.name.toLowerCase() === n1.toLowerCase())?.id || null, partner?.id || null];
+  const r = ytPick
+    ? await (await fetch('/api/public/crear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: ytPick.url, title: ytPick.title, singers, requestedBy: n1, audioMode: voice, lyrics: $('#s-lyr').value, profileIds }) })).json()
+    : await (await fetch('/api/queue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ songId: chosen.id, singers, requestedBy: n1, audioMode: voice, profileIds }) })).json();
+  $('#sheet').classList.add('hidden');
+  toast(r.ok ? (ytPick ? `¡Pedida! Se está preparando, quedaste en el lugar ${r.position} 🎉` : `¡Listo! Quedaste en el lugar ${r.position} de la cola 🎉`) : (r.error || 'No se pudo pedir 😕'));
+  if (ytPick) { $('#yt-res').innerHTML = ''; ytPick = null; }
+});
+function toast(t) {
+  const el = $('#toast'); el.textContent = t; el.classList.remove('hidden'); el.style.opacity = 1;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.classList.add('hidden'), 300); }, 3000);
+}
+// Cola en vivo
+function live() {
+  const ev = new EventSource('/api/events');
+  ev.addEventListener('queue', (e) => { queue = JSON.parse(e.data); render(); });
+  ev.onerror = () => { ev.close(); setTimeout(live, 3000); };
+}
+// ---------- perfil (quién soy)
+let profiles = [], meId = localStorage.getItem('perfil') || null, newPhoto = null;
+const pfImg = (p) => (p?.image ? `<img src="${esc(p.image)}" alt="">` : `<span class="ph">${esc((p?.name || '👤')[0])}</span>`);
+async function loadProfiles() {
+  profiles = await (await fetch('/api/public/perfiles')).json();
+  if (meId && !profiles.some((p) => p.id === meId)) meId = null;
+  renderMe();
+}
+function renderMe() {
+  const me = profiles.find((p) => p.id === meId);
+  $('#me-btn').innerHTML = me ? `${pfImg(me)}<span>${esc(me.name)}</span>` : `<span class="ph">👤</span><span>¿Quién eres? Toca aquí</span>`;
+  $('#pf-list').innerHTML = profiles.map((p) => `<button class="pf ${p.id === meId ? 'on' : ''}" data-id="${p.id}">${pfImg(p)}${esc(p.name)}</button>`).join('') || '<p style="grid-column:1/-1;color:var(--muted)">Aún no hay perfiles. ¡Crea el tuyo!</p>';
+}
+$('#me-btn').addEventListener('click', () => { $('#pf-new').classList.add('hidden'); $('#pf-sheet').classList.remove('hidden'); });
+$('#pf-close').addEventListener('click', () => $('#pf-sheet').classList.add('hidden'));
+$('#pf-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.pf');
+  if (!b) return;
+  meId = b.dataset.id;
+  localStorage.setItem('perfil', meId);
+  renderMe();
+  $('#pf-sheet').classList.add('hidden');
+});
+$('#pf-new-btn').addEventListener('click', () => $('#pf-new').classList.remove('hidden'));
+$('#pf-file').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  // achicar la foto antes de mandarla
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'), s = Math.min(img.width, img.height);
+    c.width = c.height = 640;
+    c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 640, 640);
+    newPhoto = c.toDataURL('image/jpeg', 0.88);
+    $('#pf-shot').src = newPhoto;
+    $('#pf-shot').classList.remove('hidden');
+  };
+  img.src = URL.createObjectURL(f);
+});
+$('#pf-save').addEventListener('click', async () => {
+  const name = $('#pf-name').value.trim();
+  if (!name) return $('#pf-name').focus();
+  const r = await (await fetch('/api/public/perfiles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, photo: newPhoto }) })).json();
+  if (r.error) return toast(r.error);
+  meId = r.id;
+  localStorage.setItem('perfil', meId);
+  localStorage.setItem('nombre', name);
+  newPhoto = null;
+  await loadProfiles();
+  $('#pf-sheet').classList.add('hidden');
+  toast(`¡Hola, ${name}! 🎤`);
+});
+
+load(); live(); loadProfiles();
+</script>
+</body>
+</html>

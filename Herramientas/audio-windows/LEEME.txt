@@ -1,0 +1,11 @@
+Mejoras de audio de Windows (Nahimic, Voice Clarity) desactivadas el 9-dic-2026 para bajar el retraso del karaoke.
+Estado original: Micrófono USB y Auriculares = mejoras ACTIVADAS ("sin valor"); Altavoces las desactivó el usuario a mano.
+
+Para volver a activarlas (desde PowerShell, sin admin):
+  powershell -ExecutionPolicy Bypass -File mejoras.ps1 -Accion activar -Ids "{0.0.1.00000000}.{a40592fd-b07e-43a1-9a66-dfc636182c1b}"
+  powershell -ExecutionPolicy Bypass -File mejoras.ps1 -Accion activar -Ids "{0.0.0.00000000}.{25bae6fe-31d2-4ef4-b887-876d5e7aaa72}"
+  powershell -ExecutionPolicy Bypass -File mejoras.ps1 -Accion activar -Ids "{0.0.0.00000000}.{0b8beec7-d10a-4562-8ec6-7ea161e48da3}"
+(o en Configuración > Sistema > Sonido > dispositivo > Mejoras de audio > Efectos predeterminados)
+
+Agregado después: Varios micrófonos (Realtek, el del notebook) también desactivado. Para revertir:
+  powershell -ExecutionPolicy Bypass -File mejoras.ps1 -Accion activar -Ids "{0.0.1.00000000}.{e3bc11d9-5fb9-4901-b121-700f84a3a841}"
