@@ -371,6 +371,12 @@ export async function startServer({ appDir, dataDir }) {
           if (!s) return notFound(res);
           try { return json(res, JSON.parse(await fs.promises.readFile(path.join(s.dir, s.txt.replace(/\.txt$/i, '') + '.alertas.json'), 'utf8'))); } catch { return json(res, []); }
         }
+        // GET /api/song/:id/transcripciones -> lo que se oye según cada método de transcripción ({nombre: [{w,a,b,p}]})
+        if (parts[1] === 'song' && parts[3] === 'transcripciones') {
+          const s = library.get(parts[2]);
+          if (!s) return notFound(res);
+          try { return json(res, JSON.parse(await fs.promises.readFile(path.join(s.dir, s.txt.replace(/\.txt$/i, '') + '.transcripciones.json'), 'utf8'))); } catch { return json(res, {}); }
+        }
         // GET/POST /api/song/:id/ocultas -> lo que las reglas del generador sacaron de la letra (invisible)
         if (parts[1] === 'song' && parts[3] === 'ocultas') {
           const s = library.get(parts[2]);

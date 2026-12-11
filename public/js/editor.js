@@ -16,6 +16,7 @@ const BOTH = '#5fe08a';
 const nkey = (n) => n.start + '|' + n.text;
 const LEFT = 46; // espacio para los nombres de las notas
 const LYR = 46; // franja de la letra abajo
+const TRB = 28; // franja de "lo que se oye" (transcripción), encima de la letra
 const melodyCache = new Map();
 
 export class Editor {
@@ -64,6 +65,14 @@ export class Editor {
     try { const a = await this.api(`/api/song/${songId}/alertas`); this.alertas = Array.isArray(a) ? a.sort((x, y) => x.t - y.t) : []; } catch {}
     this.ocultas = [];
     try { const o = await this.api(`/api/song/${songId}/ocultas`); this.ocultas = Array.isArray(o) ? o : []; } catch {}
+    this.trans = {};
+    try { const tr = await this.api(`/api/song/${songId}/transcripciones`); this.trans = tr && !Array.isArray(tr) ? tr : {}; } catch {}
+    const trSel = this.root.querySelector('.ed-trans');
+    const trNames = Object.keys(this.trans);
+    trSel.innerHTML = '<option value="">(ninguna)</option>' + trNames.map((k) => `<option value="${k}">${k}</option>`).join('');
+    trSel.value = trNames.includes(this.transSel) ? this.transSel : trNames[0] || '';
+    this.transSel = trSel.value;
+    trSel.parentElement.hidden = !trNames.length;
     this.sel.clear();
     this.undo = [];
     this.redo = [];
@@ -563,7 +572,9 @@ export class Editor {
     const W = this.canvas.clientWidth, H = this.canvas.clientHeight;
     const [lo, hi] = this.#pitchRange();
     this.lo = lo; this.hi = hi;
-    const rowH = (H - LYR - 8) / (hi - lo + 1);
+    const trW = this.#transWords();
+    const trb = trW ? TRB : 0;
+    const rowH = (H - LYR - trb - 8) / (hi - lo + 1);
     this.rowH = rowH;
     const y = (p) => 4 + (hi - p) * rowH;
     this.yOf = y;
@@ -676,6 +687,34 @@ export class Editor {
         g.fillText(n.text.trim().slice(0, Math.floor((xb - xa) / 7)), xa + 4, yy + rowH / 2);
       }
     });
+
+    // lo que se oye: cada palabra en el tiempo que dio la transcripción (más tenue = menos segura)
+    if (trW) {
+      const top = H - LYR - TRB;
+      g.fillStyle = '#10101f';
+      g.fillRect(0, top, W, TRB);
+      g.font = '600 12px system-ui, sans-serif';
+      g.textBaseline = 'middle';
+      for (const w of trW) {
+        const xa = this.x(w.a), xb = this.x(w.b);
+        if (xb < 0 || xa > W) continue;
+        const on = this.transHit === w;
+        g.globalAlpha = on ? 1 : 0.35 + 0.6 * Math.max(0, Math.min(1, w.p));
+        g.strokeStyle = 'rgba(190,150,255,.35)';
+        g.beginPath(); g.moveTo(xa, 0); g.lineTo(xa, top); g.stroke();
+        g.fillStyle = on ? '#ffd24a' : '#8f6bff';
+        roundRect(g, xa, top + 4, Math.max(3, xb - xa - 1), TRB - 8, 4);
+        g.fill();
+        g.fillStyle = '#0b0718';
+        g.save();
+        g.beginPath(); g.rect(xa, top, Math.max(3, xb - xa - 1), TRB); g.clip();
+        g.fillText(w.w, xa + 3, top + TRB / 2);
+        g.restore();
+        if (xb - xa < g.measureText(w.w).width + 6) { g.fillStyle = '#c9b8ff'; g.fillText(w.w, xb + 2, top + TRB / 2); }
+        g.globalAlpha = 1;
+      }
+      g.textBaseline = 'alphabetic';
+    }
 
     // franja de letra
     g.fillStyle = '#141426';
@@ -1043,6 +1082,25 @@ export class Editor {
 
   // ---------------------------------------------------------------- interacción
 
+  /** Palabras de la transcripción elegida en "Lo que se oye" (o null). */
+  #transWords() {
+    const w = this.transSel && this.trans?.[this.transSel];
+    return Array.isArray(w) && w.length ? w : null;
+  }
+
+  #transAt(x, y) {
+    const H = this.canvas.clientHeight;
+    const trW = this.#transWords();
+    if (!trW || y < H - LYR - TRB || y > H - LYR) return null;
+    let best = null, bd = 1e9;
+    for (const w of trW) {
+      const xa = this.x(w.a), xb = this.x(w.b);
+      const d = x < xa ? xa - x : x > xb ? x - xb : 0;
+      if (d < bd) { bd = d; best = w; }
+    }
+    return bd < 30 ? best : null;
+  }
+
   #hit(x, y) {
     for (let i = this.notes.length - 1; i >= 0; i--) {
       const n = this.notes[i];
@@ -1070,6 +1128,15 @@ export class Editor {
     };
     c.addEventListener('mousedown', (e) => {
       const [x, y] = pos(e);
+      // lo que se oye: clic en una palabra = escucharla tal como la ubicó la transcripción
+      const tw = this.#transAt(x, y);
+      if (tw) {
+        this.transHit = tw;
+        this.playRange(tw.a, tw.b);
+        this.needsDraw = true;
+        return;
+      }
+      if (y > this.canvas.clientHeight - LYR - TRB && y < this.canvas.clientHeight - LYR && this.#transWords()) return;
       // franja de tiempo arriba: llevar la reproducción ahí
       if (y < 18) {
         this.audio.currentTime = Math.max(0, this.tAt(x));
@@ -1330,6 +1397,7 @@ export class Editor {
       if (b) this.shiftAll(+b.dataset.ms);
     });
     this.root.querySelector('.ed-source').addEventListener('change', (e) => this.#setSource(e.target.value));
+    this.root.querySelector('.ed-trans').addEventListener('change', (e) => { this.transSel = e.target.value; this.transHit = null; this.needsDraw = true; });
     this.root.querySelector('.ed-tones').addEventListener('change', (e) => (this.tones = e.target.checked));
     this.root.querySelector('.ed-track').addEventListener('change', (e) => {
       this.ti = +e.target.value;
