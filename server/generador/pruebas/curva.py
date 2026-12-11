@@ -93,6 +93,9 @@ def ajustar(lineas, textos, AMBAS, voz_u, midi_u, db_u, wm, desde=0.0, hasta=1e9
         if abs(c0 - a) < 0.15 or (abs(c0 - a) < 0.4 and r < 0.9):
             continue  # ya estaba bien (o el cambio es chico y no está claramente confirmado): no se toca
         d = c0 - a
+        if k > 0 and c0 < nuevas[k - 1][-1][2] - 0.05 and r < 0.9:
+            log(f"  {a:6.1f}  no se adelanta a {c0:.1f} (pisaría la línea anterior y se oye poco claro: '{oido}' {r:.2f})")
+            continue
         if d < 0:
             # toda la línea estaba atrasada: se corre completa
             nuevo = [(t, x + d, z + d, p, txt) for t, x, z, p, txt in ln]
@@ -179,6 +182,24 @@ def verificar_palabras(lineas, VP, AMBAS, vp, voz_u, midi_u, db_u, wm, desde=0.0
             c = max(ok) - (0.1 if normalizar(textos[w])[:1] not in "aeiou" else 0.03)
             d = c - t
             # se corre esta palabra y, si quedan antes de ella, también las siguientes (en orden)
+            # si la siguiente palabra sigue cabiendo después, esta se acorta y la siguiente NO se arrastra
+            # (ella ya estaba bien: "so" se atrasa, "a-lone" se queda donde se canta)
+            nxt = ln[pals[w + 1][0]][1] if w + 1 < len(pals) else None
+            if d > 0 and nxt is not None and nxt - 0.05 >= c + 0.1 * len(pals[w]):
+                x0, z0 = ln[pals[w][0]][1], ln[pals[w][-1]][2]
+                fin = min(z0 + d, nxt - 0.05)
+                for i in pals[w]:
+                    tt, x, z, p, txt = ln[i]
+                    f = lambda q: c + (q - x0) / max(1e-3, z0 - x0) * (fin - c)  # noqa: E731
+                    x2, z2 = f(x), f(z)
+                    sv = voz_u[int(x2 / PASO):int(z2 / PASO)]
+                    if sv.any():
+                        p = int(round(float(np.median(midi_u[int(x2 / PASO):int(z2 / PASO)][sv]))))
+                    ln[i] = (tt, x2, z2, p, txt)
+                q = ln[pals[w][0] - 1]
+                ln[pals[w][0] - 1] = (q[0], q[1], max(q[1] + 0.08, min(q[2], c - 0.05)), q[3], q[4])
+                log(f"    {textos[w]:12s} {t:6.2f} -> {c:6.2f}  ({resto[:30]}) [sin arrastrar]")
+                continue
             for w2 in range(w, len(pals)):
                 if w2 > w and ln[pals[w2][0]][1] >= ln[pals[w2 - 1][-1]][2] + 0.02:
                     break
@@ -193,4 +214,15 @@ def verificar_palabras(lineas, VP, AMBAS, vp, voz_u, midi_u, db_u, wm, desde=0.0
             q = ln[pals[w][0] - 1]
             ln[pals[w][0] - 1] = (q[0], q[1], max(q[1] + 0.08, min(q[2], c - 0.05)), q[3], q[4])
             log(f"    {textos[w]:12s} {t:6.2f} -> {c:6.2f}  ({resto[:30]})")
+        # al correr palabras, la línea no puede quedar encima de la siguiente: lo sostenido ("~") que sobra se
+        # corta y lo demás se acorta hasta el comienzo de la siguiente
+        if k + 1 < len(nuevas):
+            lim = nuevas[k + 1][0][1] - 0.05
+            rec = []
+            for tt, x, z, p, txt in ln:
+                if x >= lim - 0.05 and txt.strip() == "~":
+                    continue
+                x = min(x, lim - 0.08)
+                rec.append((tt, x, max(x + 0.03, min(z, lim)), p, txt))
+            nuevas[k] = rec
     return nuevas

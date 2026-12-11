@@ -64,6 +64,36 @@ def calzar(letra_w, oidas):
     return par
 
 
+def despegar(oidas, ons, db, log=print):
+    """Whisper adelanta el inicio de una palabra cuando la anterior se sostiene o se apaga despacio:
+    1) PEGADA ("shiiine" ... "I've"): sale imposiblemente larga y empieza justo donde termina la otra -> empieza en
+       el ÚLTIMO arranque de curva dentro de lo que Whisper le dio (o cerca de su final si no hay).
+    2) EN LA COLA ("alone" ... "That"): empieza donde casi no suena (>= 12 dB bajo lo más fuerte de la palabra,
+       al menos 0,2 s) -> empieza donde el volumen llega a 6 dB de su máximo.
+    Devuelve las oídas y el conjunto de las que se movieron por volumen (su arranque se busca hacia adelante)."""
+    out, por_volumen = [], set()
+    for i, (a, b, w, p) in enumerate(oidas):
+        k = max(1, len(silabas(w)))
+        pegada = i > 0 and abs(a - oidas[i - 1][1]) <= 0.05
+        if pegada and b - a > 0.6 * k + 0.4:
+            dentro = [c for c in ons if a + 0.15 < c <= b + 0.1]
+            a2 = max(dentro) if dentro else b - 0.25 * k
+            log(f"  despegada '{w}': {a:.2f} -> {a2:.2f} (Whisper le daba {b - a:.1f} s)")
+            a = a2
+        else:
+            j0, j1 = int(a / PASO), min(len(db), int(b / PASO))
+            seg = db[j0:j1]
+            if len(seg) >= 25:
+                tope = float(seg.max())
+                llega = int(np.argmax(seg >= tope - 6.0))
+                if llega >= 20 and float(seg[:10].mean()) <= tope - 12.0:
+                    log(f"  en la cola '{w}': {a:.2f} -> {a + llega * PASO:.2f} (empezaba {tope - seg[:10].mean():.0f} dB abajo)")
+                    a = a + llega * PASO
+                    por_volumen.add(len(out))
+        out.append((a, b, w, p))
+    return out, por_volumen
+
+
 def main():
     W, letra_f, anterior_f, salida = sys.argv[1:5]
     lineas = [l.strip() for l in open(letra_f, encoding="utf-8").read().splitlines() if l.strip()]
@@ -91,6 +121,7 @@ def main():
         wm = WhisperModel("small", device="cuda", compute_type="float16")
         oidas = transcribir_bien(VP, CO, vp, wm, log=print)
         pickle.dump(oidas, open(f, "wb"))
+    oidas, por_volumen = despegar(oidas, ons, db_u)
     # palabras de la letra: (línea, texto original, normalizada, sílabas)
     P = []
     for li, l in enumerate(lineas):
@@ -100,8 +131,11 @@ def main():
     # 2. calzar
     par = calzar([p[2] for p in P], oidas)
     t = [None] * len(P)
+    adelante = set()
     for i, j in par.items():
         t[i] = oidas[j][0]
+        if j in por_volumen:
+            adelante.add(i)
     # 3. no oídas: entre vecinas oídas, en proporción a las sílabas (parche: líneas sin ninguna oída)
     oidas_por_linea = {}
     for i, p in enumerate(P):
@@ -127,7 +161,7 @@ def main():
                 t[i] = t[a] + (t[b] - t[a]) * sa / max(1, sb)
     # 4. ajustar con el sonido: inicio al arranque de curva más cercano (consonante antes), en orden
     for i in range(len(P)):
-        cerca = [c for c in ons if abs(c - t[i]) <= 0.3]
+        cerca = [c for c in ons if (t[i] - 0.05 if i in adelante else t[i] - 0.3) <= c <= t[i] + 0.3]
         if cerca:
             c = min(cerca, key=lambda c: abs(c - t[i]))
             t[i] = c - (0.1 if P[i][2][:1] not in "aeiou" else 0.03)
@@ -141,7 +175,9 @@ def main():
             fin_max = min(fin_max, ini + 4.0)
         # fin: donde se acaba la voz (sin pasar a la palabra siguiente)
         j0, j1 = int(ini / PASO), int(fin_max / PASO)
-        seg = voz_u[j0:j1]
+        # solo cuenta la voz que suena de verdad: un soplido 20 dB bajo lo más fuerte de la palabra ya no es ella
+        tope = float(db_u[j0:j1].max()) if j1 > j0 else -99.0
+        seg = voz_u[j0:j1] & (db_u[j0:j1] >= tope - 20.0)
         if seg.any():
             ult = j0 + int(np.where(seg)[0][-1]) + 1
             fin = max(ini + 0.08 * len(sils), min(fin_max, ult * PASO))
@@ -149,7 +185,8 @@ def main():
             fin = min(fin_max, ini + 0.25 * len(sils))
         # sílabas: cortes en arranques internos de la curva si los hay; si no, partes iguales
         k = len(sils)
-        internos = [c for c in ons if ini + 0.06 < c < fin - 0.06]
+        # el arranque de la propia palabra no es corte, ni uno en la cola casi muda
+        internos = [c for c in ons if ini + 0.15 < c < fin - 0.06 and db_u[int(c / PASO):int(c / PASO) + 10].max() >= tope - 15.0]
         if len(internos) >= k - 1 and k > 1:
             cortes = sorted(internos, key=lambda c: -abs(db_u[int(c / PASO) - 2] - db_u[int(c / PASO)]))[:k - 1]
             cortes = sorted(cortes)
