@@ -365,6 +365,20 @@ export async function startServer({ appDir, dataDir }) {
           await library.refresh(s.id);
           return json(res, { ok: true, backup: path.basename(backup) });
         }
+        // GET/POST /api/song/:id/ocultas -> lo que las reglas del generador sacaron de la letra (invisible)
+        if (parts[1] === 'song' && parts[3] === 'ocultas') {
+          const s = library.get(parts[2]);
+          if (!s) return notFound(res);
+          const file = path.join(s.dir, s.txt.replace(/\.txt$/i, '') + '.ocultas.json');
+          if (req.method === 'POST') {
+            const body = JSON.parse((await readBody(req)) || '{}');
+            if (!Array.isArray(body.ocultas)) return json(res, { error: 'Contenido inválido' });
+            if (body.ocultas.length) await fs.promises.writeFile(file, JSON.stringify(body.ocultas, null, 1), 'utf8');
+            else await fs.promises.rm(file, { force: true });
+            return json(res, { ok: true });
+          }
+          try { return json(res, JSON.parse(await fs.promises.readFile(file, 'utf8'))); } catch { return json(res, []); }
+        }
         // GET /api/song/:id/video -> estado del video (convierte si hace falta)
         if (parts[1] === 'song' && parts[3] === 'video') {
           const s = library.get(parts[2]);

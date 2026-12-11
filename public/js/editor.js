@@ -59,6 +59,8 @@ export class Editor {
     this.duetMode = /^jun|^tog/i.test(parsed.headers.DUETMODE || '') ? 'together' : 'separate';
     this.tracks = toEditable(parsed);
     this.ti = 0;
+    this.ocultas = [];
+    try { const o = await this.api(`/api/song/${songId}/ocultas`); this.ocultas = Array.isArray(o) ? o : []; } catch {}
     this.sel.clear();
     this.undo = [];
     this.redo = [];
@@ -79,6 +81,7 @@ export class Editor {
     this.focusLine(0);
     this.#renderSide();
     this.#renderLines();
+    this.#renderOcultas();
     this.#status();
     requestAnimationFrame(this.frame);
     if (!this.melody) this.#loadMelody();
@@ -239,7 +242,7 @@ export class Editor {
   // ---------------------------------------------------------------- edición (con deshacer)
 
   #snapshot() {
-    return JSON.stringify({ tracks: this.tracks, h: this.h });
+    return JSON.stringify({ tracks: this.tracks, h: this.h, ocultas: this.ocultas });
   }
   begin() {
     this.undo.push(this.#snapshot());
@@ -258,6 +261,8 @@ export class Editor {
     const s = JSON.parse(snap);
     this.tracks = s.tracks;
     this.h = s.h;
+    this.ocultas = s.ocultas || [];
+    this.#renderOcultas();
     this.sel = new Set([...this.sel].filter((i) => i < this.notes.length));
     this.changed();
   }
@@ -364,6 +369,58 @@ export class Editor {
     this.changed();
   }
 
+  // ---------------------------------------------------------------- invisibles (lo que el generador sacó de la letra)
+
+  #ocultaT(o) {
+    return o.desde ?? (o.cerca_de > 0 ? o.cerca_de : null);
+  }
+
+  #renderOcultas() {
+    const box = this.root.querySelector('.ed-ocultas-box');
+    if (!box) return;
+    box.hidden = !this.ocultas.length;
+    box.querySelector('.ed-ocultas-n').textContent = `(${this.ocultas.length})`;
+    const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    box.querySelector('.ed-ocultas').innerHTML = this.ocultas.map((o, k) => {
+      const t = this.#ocultaT(o);
+      return `<div class="ed-oculta"><div><b>${escAttr(o.texto)}</b><span class="muted small"> · ${escAttr(o.motivo || '')}${t != null ? ' · ' + mmss(t) : ''}</span></div>
+        <div class="row">${t != null ? `<button class="btn ghost sm" data-ir="${k}" title="Ir y escuchar">▶</button>` : ''}<button class="btn ghost sm" data-mostrar="${k}">👁 Mostrar</button></div></div>`;
+    }).join('');
+  }
+
+  /** Vuelve visible una parte oculta: la pone como línea propia donde iba (o donde está la reproducción). */
+  mostrarOculta(k) {
+    const o = this.ocultas[k];
+    if (!o) return;
+    const gap = this.h.GAP / 1000;
+    const B = (t) => Math.max(0, Math.round((t - gap) / this.beatSec));
+    let nuevas;
+    if (o.notas?.length) {
+      nuevas = o.notas.map(([a, z, midi, txt]) => ({ type: 'normal', start: B(a), length: Math.max(1, B(z) - B(a)), pitch: midi - 60, text: txt, br: false }));
+    } else {
+      const t0 = (this.#ocultaT(o) ?? this.audio.currentTime) + 0.05;
+      const prev = [...this.notes].reverse().find((n) => n.start <= B(t0));
+      nuevas = o.texto.split(/\s+/).filter(Boolean).map((w, i) => ({
+        type: 'normal', start: B(t0 + i * 0.28), length: Math.max(1, Math.round(0.25 / this.beatSec)), pitch: prev ? prev.pitch : 0, text: (i ? ' ' : '') + w, br: false,
+      }));
+    }
+    if (!nuevas.length) return;
+    this.begin();
+    nuevas[0].br = true;
+    this.notes.push(...nuevas);
+    this.ocultas.splice(k, 1);
+    this.#sortKeepSel();
+    // la nota que sigue al bloque empieza su propia línea
+    const fin = nuevas.at(-1);
+    const sig = this.notes[this.notes.indexOf(fin) + 1];
+    if (sig) sig.br = true;
+    this.sel = new Set(nuevas.map((n) => this.notes.indexOf(n)));
+    this.viewStart = Math.max(0, this.noteTime(nuevas[0].start) - 1.5);
+    this.#renderOcultas();
+    this.changed();
+    this.onStatus(`👁 "${o.texto}" ahora es visible. Ajústala si hace falta y guarda.`);
+  }
+
   /** Correr toda la letra en el tiempo (si quedó adelantada o atrasada). */
   shiftAll(ms) {
     this.begin();
@@ -376,6 +433,7 @@ export class Editor {
     if (this.tracks.length > 1) { heads.P1 = this.tracks[0].name; heads.P2 = this.tracks[1].name; heads.DUETMODE = this.duetMode === 'together' ? 'juntos' : 'separados'; }
     const text = serializeSong(this.text, heads, this.tracks.filter((t) => t.notes.length).map((t) => ({ notes: t.notes })));
     const r = await this.api(`/api/song/${this.song.id}/save`, { method: 'POST', body: JSON.stringify({ text }) });
+    if (r.ok) await this.api(`/api/song/${this.song.id}/ocultas`, { method: 'POST', body: JSON.stringify({ ocultas: this.ocultas }) }).catch(() => {});
     if (r.ok) {
       this.text = text;
       this.dirty = false;
@@ -583,6 +641,25 @@ export class Editor {
         g.fillRect(xa - 4, H - LYR + 4, 2, LYR - 8);
       }
     });
+
+    // invisibles: dónde irían (texto tenue arriba, con una línea punteada)
+    if (this.ocultas?.length) {
+      g.font = 'italic 600 12px system-ui, sans-serif';
+      g.textBaseline = 'top';
+      g.setLineDash([3, 4]);
+      for (const o of this.ocultas) {
+        const t = this.#ocultaT(o);
+        if (t == null) continue;
+        const xa = this.x(t);
+        if (xa < -80 || xa > W) continue;
+        g.strokeStyle = 'rgba(200,200,230,.25)';
+        g.beginPath(); g.moveTo(xa, 38); g.lineTo(xa, H - LYR); g.stroke();
+        g.fillStyle = 'rgba(200,200,230,.55)';
+        g.fillText('👻 ' + o.texto, xa + 3, 22);
+      }
+      g.setLineDash([]);
+      g.textBaseline = 'alphabetic';
+    }
 
     if (duo) {
       g.font = '600 12px system-ui, sans-serif';
@@ -1157,6 +1234,19 @@ export class Editor {
         }
       }
       e.stopPropagation();
+    });
+    this.root.querySelector('.ed-ocultas')?.addEventListener('click', (e) => {
+      const m = e.target.closest('[data-mostrar]');
+      if (m) return this.mostrarOculta(+m.dataset.mostrar);
+      const ir = e.target.closest('[data-ir]');
+      if (ir) {
+        const t = this.#ocultaT(this.ocultas[+ir.dataset.ir]);
+        if (t == null) return;
+        this.viewStart = Math.max(0, t - 1.5);
+        this.audio.currentTime = Math.max(0, t - 1.5);
+        this.audio.play();
+        this.needsDraw = true;
+      }
     });
     this.root.querySelector('.ed-lines').addEventListener('click', (e) => {
       const b = e.target.closest('button');
