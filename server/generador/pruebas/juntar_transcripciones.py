@@ -16,6 +16,7 @@ NOMBRES = {
     "1-actual": "1 · Whisper small (la actual)",
     "6-tramos": "6 · Alineador fonético por tramos (anclas de Whisper)",
     "7-global-pistas": "7 · Alineador fonético, canción entera guiada por Whisper",
+    "8-optimizador": "8 · Optimizador letra a letra (principal y luego coros en los huecos)",
     "2-grande": "2 · Whisper grande",
     "3-grande-refinada": "3 · Whisper grande + refinar",
     "4-mms-letra": "4 · Alineador fonético con la letra",
