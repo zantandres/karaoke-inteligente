@@ -59,6 +59,9 @@ export class Editor {
     this.duetMode = /^jun|^tog/i.test(parsed.headers.DUETMODE || '') ? 'together' : 'separate';
     this.tracks = toEditable(parsed);
     this.ti = 0;
+    this.alertas = [];
+    this.alertaCur = -1;
+    try { const a = await this.api(`/api/song/${songId}/alertas`); this.alertas = Array.isArray(a) ? a.sort((x, y) => x.t - y.t) : []; } catch {}
     this.ocultas = [];
     try { const o = await this.api(`/api/song/${songId}/ocultas`); this.ocultas = Array.isArray(o) ? o : []; } catch {}
     this.sel.clear();
@@ -82,6 +85,7 @@ export class Editor {
     this.#renderSide();
     this.#renderLines();
     this.#renderOcultas();
+    this.#renderAlertas();
     this.#status();
     requestAnimationFrame(this.frame);
     if (!this.melody) this.#loadMelody();
@@ -370,6 +374,31 @@ export class Editor {
   }
 
   // ---------------------------------------------------------------- invisibles (lo que el generador sacó de la letra)
+
+  // ---------------------------------------------------------------- alertas (líneas para revisar)
+
+  #renderAlertas() {
+    const box = this.root.querySelector('.ed-alertas-box');
+    if (!box) return;
+    box.hidden = !this.alertas.length;
+    const k = this.alertaCur;
+    box.querySelector('.ed-alertas-n').textContent = k >= 0 ? `${k + 1} de ${this.alertas.length}` : `(${this.alertas.length})`;
+    box.querySelector('.ed-alertas-motivo').textContent = k >= 0 ? `"${this.alertas[k].linea}": ${this.alertas[k].motivo}` : 'Líneas donde el generador no quedó seguro. Revísalas una por una.';
+  }
+
+  /** Ir a la alerta siguiente (+1) o anterior (-1): enfoca su línea en el editor. */
+  irAlerta(d) {
+    if (!this.alertas.length) return;
+    const n = this.alertas.length;
+    this.alertaCur = this.alertaCur < 0 ? (d > 0 ? 0 : n - 1) : (this.alertaCur + d + n) % n;
+    const t = this.alertas[this.alertaCur].t;
+    const lines = this.lines();
+    let mejor = 0;
+    lines.forEach(([i0], k) => { if (Math.abs(this.noteTime(this.notes[i0].start) - t) < Math.abs(this.noteTime(this.notes[lines[mejor][0]].start) - t)) mejor = k; });
+    this.focusLine(mejor);
+    this.#renderAlertas();
+    this.onStatus(`⚠ ${this.alertaCur + 1}/${n}: ${this.alertas[this.alertaCur].motivo}`);
+  }
 
   #ocultaT(o) {
     return o.desde ?? (o.cerca_de > 0 ? o.cerca_de : null);
@@ -1235,6 +1264,8 @@ export class Editor {
       }
       e.stopPropagation();
     });
+    this.root.querySelector('.ed-al-prev')?.addEventListener('click', () => this.irAlerta(-1));
+    this.root.querySelector('.ed-al-next')?.addEventListener('click', () => this.irAlerta(1));
     this.root.querySelector('.ed-ocultas')?.addEventListener('click', (e) => {
       const m = e.target.closest('[data-mostrar]');
       if (m) return this.mostrarOculta(+m.dataset.mostrar);

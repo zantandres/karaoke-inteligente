@@ -372,3 +372,7 @@ details.pron summary { cursor: pointer; font-weight: 700; }
 .ed-ocultas { display: flex; flex-direction: column; gap: 4px; max-height: 30vh; overflow-y: auto; margin-bottom: 10px; }
 .ed-oculta { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; background: var(--panel2); font-size: 13px; }
 .ed-oculta .row { display: flex; gap: 4px; flex-shrink: 0; }
+.ed-alertas-box { margin: 4px 0 10px; padding: 6px 8px; border-radius: 8px; background: rgba(255,181,71,.1); border: 1px solid rgba(255,181,71,.35); }
+.ed-alertas-nav { display: flex; align-items: center; gap: 6px; }
+.ed-alertas-nav b { flex: 1; color: #ffb547; }
+.ed-alertas-motivo { margin: 6px 0 0; }

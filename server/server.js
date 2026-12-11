@@ -365,6 +365,12 @@ export async function startServer({ appDir, dataDir }) {
           await library.refresh(s.id);
           return json(res, { ok: true, backup: path.basename(backup) });
         }
+        // GET /api/song/:id/alertas -> líneas que el generador marcó para revisar
+        if (parts[1] === 'song' && parts[3] === 'alertas') {
+          const s = library.get(parts[2]);
+          if (!s) return notFound(res);
+          try { return json(res, JSON.parse(await fs.promises.readFile(path.join(s.dir, s.txt.replace(/\.txt$/i, '') + '.alertas.json'), 'utf8'))); } catch { return json(res, []); }
+        }
         // GET/POST /api/song/:id/ocultas -> lo que las reglas del generador sacaron de la letra (invisible)
         if (parts[1] === 'song' && parts[3] === 'ocultas') {
           const s = library.get(parts[2]);
