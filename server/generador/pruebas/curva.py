@@ -140,3 +140,57 @@ def ajustar(lineas, textos, AMBAS, voz_u, midi_u, db_u, wm, desde=0.0, hasta=1e9
             nuevas[k - 1][-1] = (q[0], q[1], max(q[1] + 0.1, c0 - 0.05), q[3], q[4])
         log(f"  {a:6.1f} -> {c0:6.1f}  oído '{oido}' ({r:.2f})  {textos[k][:35]}")
     return nuevas
+
+
+def verificar_palabras(lineas, VP, AMBAS, vp, voz_u, midi_u, db_u, wm, desde=0.0, hasta=1e9, log=print):
+    """Cada palabra se verifica escuchando un pedacito desde donde está (voz principal si ahí canta, si no
+    voz principal + coros). Si lo primero que se oye no es ella (y las que siguen), se prueba en los arranques
+    de curva cercanos y se deja en el último donde sí se oye. Lo confirmado no se toca."""
+    ons = np.array(arranques(voz_u, db_u))
+    nuevas = [list(l) for l in lineas]
+
+    def oir(c, dur=1.6):
+        j = int(c / PASO)
+        aud = VP if vp[j:j + 50].mean() >= 0.5 else AMBAS
+        clip = aud[int(max(0, c - CONSONANTE) * 16000):int((c + dur) * 16000)].numpy()
+        if len(clip) < 3200:
+            return []
+        segs, _ = wm.transcribe(clip, language=S.IDIOMA, beam_size=3, vad_filter=False, condition_on_previous_text=False)
+        return " ".join(s.text for s in segs).split()
+
+    for k, ln in enumerate(nuevas):
+        if not (desde <= ln[0][1] <= hasta) or all(x[0] == "F" for x in ln):
+            continue
+        pals = _palabras(ln)
+        textos = ["".join(ln[i][4] for i in p).replace("~", "").strip() for p in pals]
+        for w in range(1, len(pals)):  # la primera ya la verificó el comienzo de línea
+            resto = " ".join(textos[w:])
+            n = 2 if w + 1 < len(pals) else 1
+            t = ln[pals[w][0]][1]
+            if _parecido_inicio(resto, oir(t), n) >= 0.8:
+                continue  # se oye donde está: no se toca
+            lo = ln[pals[w - 1][0]][1] + 0.12
+            hi = ln[pals[w + 1][0]][1] - 0.08 if w + 1 < len(pals) else t + 1.5
+            hi = max(hi, t + 1.2) if w + 1 < len(pals) and ln[pals[w + 1][0]][1] - t < 0.3 else hi
+            cands = [c for c in ons if lo <= c <= min(hi, t + 1.5) and abs(c - t) > 0.08]
+            ok = [c for c in cands if _parecido_inicio(resto, oir(c), n) >= 0.8]
+            if not ok:
+                continue
+            c = max(ok) - (0.1 if normalizar(textos[w])[:1] not in "aeiou" else 0.03)
+            d = c - t
+            # se corre esta palabra y, si quedan antes de ella, también las siguientes (en orden)
+            for w2 in range(w, len(pals)):
+                if w2 > w and ln[pals[w2][0]][1] >= ln[pals[w2 - 1][-1]][2] + 0.02:
+                    break
+                for i in pals[w2]:
+                    tt, x, z, p, txt = ln[i]
+                    x2, z2 = x + d, z + d
+                    sv = voz_u[int(x2 / PASO):int(z2 / PASO)]
+                    if sv.any():
+                        p = int(round(float(np.median(midi_u[int(x2 / PASO):int(z2 / PASO)][sv]))))
+                    ln[i] = (tt, x2, z2, p, txt)
+            # la palabra anterior termina antes (respiro), sin quedar más corta que 0,08 s
+            q = ln[pals[w][0] - 1]
+            ln[pals[w][0] - 1] = (q[0], q[1], max(q[1] + 0.08, min(q[2], c - 0.05)), q[3], q[4])
+            log(f"    {textos[w]:12s} {t:6.2f} -> {c:6.2f}  ({resto[:30]})")
+    return nuevas
