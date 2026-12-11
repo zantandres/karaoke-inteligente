@@ -383,15 +383,14 @@ export class Creator {
           set('Separando la voz principal (sin coros ni ecos)', 0.55);
           const trabajo2 = path.join(work, 'gen2');
           fs.mkdirSync(trabajo2, { recursive: true });
-          // letra con los paréntesis como líneas propias (las reglas del generador 2 deciden qué hacer con ellas)
-          const conPar = o.raw ? cleanLyrics(o.raw, true) : [];
-          const letra2 = path.join(work, 'letra-gen2.txt');
-          fs.writeFileSync(letra2, (conPar.length >= o.lines.length ? conPar : o.lines).join('\n'), 'utf8');
+          // lo que va entre paréntesis (ecos, coros encima) se quita de la letra, pero se guarda invisible
+          const quitado = path.join(work, 'quitado.json');
+          fs.writeFileSync(quitado, JSON.stringify(parentesisQuitados(o.raw || '')), 'utf8');
           const t0 = Date.now();
           const tick = setInterval(() => set('Ubicando la letra y las notas (generador 2)', Math.min(0.95, 0.6 + (Date.now() - t0) / 400000)), 3000);
           try {
             await run(this.python, [path.join(HERE, 'generador', 'v2.py'),
-              '--audio', path.join(folder, names.mp3), '--letra', letra2, '--salida', path.join(folder, names.txt), '--trabajo', trabajo2,
+              '--audio', path.join(folder, names.mp3), '--letra', letra, '--quitado', quitado, '--salida', path.join(folder, names.txt), '--trabajo', trabajo2,
               '--titulo', o.title, '--artista', o.artist, '--mp3', names.mp3, '--video', names.video,
               '--portada', fs.existsSync(path.join(folder, names.cover)) ? names.cover : '',
               '--instrumental', names.inst, '--vocals', names.voc, '--anio', String(o.year || ''), '--genero', o.genre || '']);
@@ -661,6 +660,20 @@ export function parseDuetLyrics(text) {
   const used = new Set(lines.map((x) => x.voice));
   if (!used.has(0) || !used.has(1)) return null; // tiene que cantar cada uno su parte
   return { names, lines: lines.map((x) => ({ text: x.text, voice: x.voice === 'both' || x.voice == null ? 2 : x.voice })) };
+}
+
+/** Lo que cleanLyrics quita entre paréntesis (ecos, coros), con la línea limpia después de la que iba. */
+export function parentesisQuitados(text) {
+  const out = [];
+  let k = 0;
+  for (const l of String(text || '').split(/\r?\n/)) {
+    const quedan = cleanLyrics(l).length;
+    for (const m of l.matchAll(/\(([^)]*)\)/g)) {
+      if (m[1].trim() && !/^\s*(x\s*\d+|\d+\s*x|bis)\s*$/i.test(m[1])) out.push({ texto: m[1].trim(), despues_de_linea: quedan ? k : k - 1 });
+    }
+    k += quedan;
+  }
+  return out;
 }
 
 /** Limpia la letra: quita líneas vacías y marcas tipo [Coro] o (x2).

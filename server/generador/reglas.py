@@ -5,9 +5,15 @@
 #   4. Línea que no se oye en ninguna pista    -> se quita.
 #   5. Coros/opcionales que chocan con la voz principal -> manda la principal (se sacan).
 #   6. Partes habladas/gritadas sin melodía    -> rap (R: se puntúa el ritmo, no la nota).
+#   7. Vocalizaciones (woh, oh, yeah, eh) no se exigen en la transcripción (nunca las escribe).
+#   8. Coro detectado solo por volumen: exige tono de voz en la pista de coros.
+# Lo que una regla saca se devuelve aparte (ocultas) para guardarlo invisible.
 # Probado primero aparte (pruebas/reglas.py) con "Objeción denegada" (31 minutos) y aprobado por el usuario.
 import difflib
+import os
+import re
 import sys
+
 
 import numpy as np
 
@@ -29,6 +35,15 @@ def _parecido_cerca(linea, palabras_oidas, t0, t1, margen=3.0):
             if r > mejor[0]:
                 mejor = (r, cerca[i][0], cerca[i + L - 1][1])
     return mejor
+
+
+VOCAL = re.compile(r"^(w?o+h?|u+h?|a+h?|e+h?|ey|yeah|ye+|mm+|na+|la+|ah+|uo+)$")
+
+
+def es_vocalizacion(linea):
+    """"Woh-oh-oh", "Oh-oh, eh", "Yeah": la transcripción nunca las escribe, no se le exigen."""
+    ws = [w for w in re.split(r"[\s\-,.!¡?¿']+", linea.lower()) if w]
+    return bool(ws) and all(VOCAL.match(w) for w in ws)
 
 
 def _energia_db(voz16):
@@ -66,14 +81,14 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
             sil = sum(len(silabas(w)) for w in v2.convertir(lineas[li]).split())
             ritmo = sil / max(0.05, t1 - t0)
             r_p, _, _ = _parecido_cerca(lineas[li], oido_p, t0, t1)
-            ok = act >= 0.4 and ritmo <= 9 and (r_p >= 0.45 or len(lineas[li].split()) <= 2)
+            ok = act >= 0.4 and ritmo <= 9 and (r_p >= 0.45 or len(lineas[li].split()) <= 2 or es_vocalizacion(lineas[li]))
             res[li] = (ok, (t0, t1, act, ritmo, r_p), r_p)
         return res
 
     ids = list(range(len(lineas)))
     for vuelta in range(4):
         res = evaluar(ids)
-        sacar = [li for li in ids if not res[li][0] and res[li][2] < 0.45]
+        sacar = [li for li in ids if not res[li][0] and (res[li][2] < 0.45 or es_vocalizacion(lineas[li]))]
         log(f"vuelta {vuelta + 1}: se sacan {len(sacar)} líneas no oídas en la voz principal")
         if not sacar:
             break
@@ -90,6 +105,16 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
         hasta = decision[nxt][1][0] + 0.1 if nxt is not None else len(db_p) / 100
         return desde, hasta
 
+    _tono_c = {}
+
+    def tono_coros(a, b):
+        """Fracción del tramo en que la pista de coros tiene tono de voz (y no solo ruido o restos de música)."""
+        if "m" not in _tono_c:
+            _tono_c["m"] = v2.melodia(CO)
+        _, vz, ps = _tono_c["m"]
+        i0, i1 = int(a / ps), max(int(a / ps) + 1, int(b / ps))
+        return float(vz[i0:i1].mean()) if i1 <= len(vz) else 0.0
+
     for li, l in enumerate(lineas):
         if decision[li][0] != "?":
             continue
@@ -99,8 +124,9 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
         coro_fuerte = db_c[i0:i1] > FUERTE
         if r_c >= 0.5:
             decision[li] = ("coros", (a_c, b_c, r_c))
-        elif coro_fuerte.mean() >= 0.3 and np.mean(db_p[i0:i1] > FUERTE) < 0.5:
-            f = np.where(coro_fuerte)[0]  # el coro suena fuerte donde la voz principal no
+        elif coro_fuerte.mean() >= 0.3 and np.mean(db_p[i0:i1] > FUERTE) < 0.5 and tono_coros(desde, hasta) >= 0.3:
+            # el coro suena fuerte y con tono de voz donde la voz principal no: es del coro (aunque no se entienda)
+            f = np.where(coro_fuerte)[0]
             decision[li] = ("coros", (desde + f[0] / 100, desde + (f[-1] + 1) / 100, 0.0))
         else:
             suave = max(float(np.mean(db_p[i0:i1] > SUAVE)), float(np.mean(db_c[i0:i1] > SUAVE)))
@@ -157,6 +183,7 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
         a, z = min(n[1] for n in ns), max(n[2] for n in ns)
         if sum(max(0.0, min(z, y) - max(a, x)) for x, y in tramos_p) > 0.1:
             sacadas.add(li)
+    ocultas = [n for n in notas if n[0] in sacadas]
     notas = [n for n in notas if n[0] not in sacadas]
     for li in sacadas:
         decision[li] = ("chocaba", decision[li][1])
@@ -180,4 +207,4 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
     cuenta = {}
     for li in range(len(lineas)):
         cuenta[decision[li][0]] = cuenta.get(decision[li][0], 0) + 1
-    return notas, cuenta
+    return notas, cuenta, decision, ocultas

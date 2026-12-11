@@ -334,7 +334,39 @@ def separar_coros(resto, carpeta):
     return final
 
 
-def generar_cancion(audio, lineas, salida, cabeceras, voz_principal=None, carpeta_trabajo=None):
+def dar_respiro(notas, respiro=0.3, min_nota=0.2, larga=0.4):
+    """Nota final larga pegada a la línea siguiente: se acorta para dejar `respiro` s libres (no cambia inicios)."""
+    notas = sorted(notas, key=lambda n: (n[1], n[0]))
+    for k in range(len(notas) - 1):
+        n, sig = notas[k], notas[k + 1]
+        if n[0] != sig[0] and n[2] - n[1] >= larga and sig[1] - n[2] < respiro:
+            fin = max(n[1] + min_nota, sig[1] - respiro)
+            if fin < n[2]:
+                notas[k] = (n[0], n[1], fin) + tuple(n[3:])
+    return notas
+
+
+def guardar_ocultas(salida, lineas, notas, decision, chocaban, quitado):
+    """Lo que alguna regla sacó de la LETRA (nunca lo transcrito), invisible, para poder activarlo en el editor."""
+    import json
+
+    fin = {}
+    for n in notas:
+        fin[n[0]] = max(fin.get(n[0], 0), n[2])
+    out = [{"texto": q["texto"], "motivo": "entre paréntesis", "cerca_de": round(fin.get(q["despues_de_linea"], 0), 2)}
+           for q in (quitado or [])]
+    for li in sorted(set(n[0] for n in chocaban)):
+        ns = [n for n in chocaban if n[0] == li]
+        out.append({"texto": lineas[li], "motivo": "choca con la voz principal", "desde": round(ns[0][1], 2),
+                    "notas": [[round(n[1], 3), round(n[2], 3), n[3], n[4]] for n in ns]})
+    out += [{"texto": lineas[li], "motivo": "no se oye"} for li, (d, _) in decision.items() if d == "quitar"]
+    f = os.path.splitext(salida)[0] + ".ocultas.json"
+    if out:
+        json.dump(out, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return len(out)
+
+
+def generar_cancion(audio, lineas, salida, cabeceras, voz_principal=None, carpeta_trabajo=None, quitado=None):
     import tempfile
 
     trabajo = carpeta_trabajo or tempfile.mkdtemp(prefix="gen2-")
@@ -351,17 +383,20 @@ def generar_cancion(audio, lineas, salida, cabeceras, voz_principal=None, carpet
             coros = separar_coros(resto, trabajo)
         co16 = cargar(coros)
         oido_c, _ = transcribir_palabras(co16)
-        notas, cuenta = reglas.ubicar_con_reglas(voz16, co16, lineas, palabras_oidas, oido_c,
-                                                 dbg=bool(os.environ.get("KARAOKE_DEBUG")))
+        notas, cuenta, decision, chocaban = reglas.ubicar_con_reglas(voz16, co16, lineas, palabras_oidas, oido_c,
+                                                                     dbg=bool(os.environ.get("KARAOKE_DEBUG")))
+        notas = dar_respiro(notas)
         escribir_ultrastar(notas, cabeceras, salida)
-        return {"notas": len(notas), "lineas": len(lineas), "voz_principal": voz_principal, "reglas": cuenta}
+        ocultas = guardar_ocultas(salida, lineas, notas, decision, chocaban, quitado)
+        return {"notas": len(notas), "lineas": len(lineas), "voz_principal": voz_principal, "reglas": cuenta, "ocultas": ocultas}
     except Exception as e:  # sin coros o algo falló: el camino de antes (todas las líneas en la voz principal)
         print(f"reglas no disponibles ({e}); se ubica todo en la voz principal", file=sys.stderr)
     ubic = ubicar(voz16, lineas, pistas=True, palabras_oidas=palabras_oidas)
     sils = silabas_con_tiempo(ubic)
     midi, voz, paso = melodia(voz16)
-    notas = armar_notas(sils, midi, voz, paso)
+    notas = dar_respiro(armar_notas(sils, midi, voz, paso))
     escribir_ultrastar(notas, cabeceras, salida)
+    guardar_ocultas(salida, lineas, notas, {}, [], quitado)
     return {"notas": len(notas), "lineas": len(lineas), "voz_principal": voz_principal}
 
 
@@ -375,6 +410,7 @@ if __name__ == "__main__":
     ap.add_argument("--salida", required=True)
     ap.add_argument("--voz-principal", default=None, help="si ya está separada")
     ap.add_argument("--trabajo", default=None, help="carpeta para archivos intermedios (voz principal separada)")
+    ap.add_argument("--quitado", default=None, help="json con lo que se quitó de la letra (paréntesis), para guardarlo invisible")
     for k in ("titulo", "artista", "mp3", "video", "portada", "instrumental", "vocals", "anio", "genero"):
         ap.add_argument("--" + k, default="")
     a = ap.parse_args()
@@ -384,4 +420,5 @@ if __name__ == "__main__":
            "INSTRUMENTAL": a.instrumental, "VOCALS": a.vocals}
     if a.trabajo:
         os.makedirs(a.trabajo, exist_ok=True)
-    print(json.dumps({"ok": True, **generar_cancion(a.audio, lineas, a.salida, cab, a.voz_principal, a.trabajo)}, ensure_ascii=False))
+    print(json.dumps({"ok": True, **generar_cancion(a.audio, lineas, a.salida, cab, a.voz_principal, a.trabajo,
+                                                     json.load(open(a.quitado, encoding="utf-8")) if a.quitado else None)}, ensure_ascii=False))
