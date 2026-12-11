@@ -13,8 +13,16 @@ import torch
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-from numeros import convertir  # noqa: E402
+import silabas as _sil  # noqa: E402
+from numeros import convertir as _convertir_es  # noqa: E402
 from silabas import normalizar, silabas  # noqa: E402
+
+IDIOMAS = {"es": "Español", "en": "Inglés"}
+
+
+def convertir(linea):
+    """Números a palabras (solo en español; en inglés se dejan como están)."""
+    return _convertir_es(linea) if _sil.IDIOMA == "es" else linea
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -74,7 +82,7 @@ def transcribir_palabras(voz16):
     from faster_whisper import WhisperModel
 
     m = WhisperModel("small", device="cuda" if DEV == "cuda" else "cpu", compute_type="float16" if DEV == "cuda" else "int8")
-    segs, _ = m.transcribe(voz16.numpy(), language="es", beam_size=5, vad_filter=True, word_timestamps=True)
+    segs, _ = m.transcribe(voz16.numpy(), language=_sil.IDIOMA, beam_size=5, vad_filter=True, word_timestamps=True)
     segs = list(segs)
     palabras = [(w.start, w.end, normalizar(w.word), w.probability) for s in segs for w in (s.words or []) if normalizar(w.word)]
     frases = [(s.start, s.end) for s in segs if s.words]
@@ -370,6 +378,11 @@ def generar_cancion(audio, lineas, salida, cabeceras, voz_principal=None, carpet
     import tempfile
 
     trabajo = carpeta_trabajo or tempfile.mkdtemp(prefix="gen2-")
+    # idioma de la letra: sílabas, transcripción y números en ese idioma
+    idioma = _sil.detectar_idioma(lineas)
+    _sil.usar_idioma(idioma)
+    if not cabeceras.get("LANGUAGE"):
+        cabeceras["LANGUAGE"] = IDIOMAS[idioma]
     voz_principal = voz_principal or separar_voz_principal(audio, trabajo)
     voz16 = cargar(voz_principal)
     palabras_oidas, _frases = transcribir_palabras(voz16)
@@ -415,7 +428,7 @@ if __name__ == "__main__":
         ap.add_argument("--" + k, default="")
     a = ap.parse_args()
     lineas = [l.strip() for l in open(a.letra, encoding="utf-8").read().splitlines() if l.strip()]
-    cab = {"TITLE": a.titulo, "ARTIST": a.artista, "LANGUAGE": "Español", "YEAR": a.anio, "GENRE": a.genero,
+    cab = {"TITLE": a.titulo, "ARTIST": a.artista, "LANGUAGE": "", "YEAR": a.anio, "GENRE": a.genero,
            "CREATOR": "Karaoke (generador 2)", "MP3": a.mp3, "COVER": a.portada, "VIDEO": a.video,
            "INSTRUMENTAL": a.instrumental, "VOCALS": a.vocals}
     if a.trabajo:

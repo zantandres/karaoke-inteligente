@@ -538,6 +538,9 @@ def generar(args):
     # Letra: líneas -> palabras -> sílabas
     # Números a palabras: "A 150" se canta "A ciento cincuenta" (y el alineador solo entiende letras)
     lineas = [convertir(l.strip()) for l in Path(args.letra).read_text(encoding="utf-8").splitlines() if l.strip()]
+    import silabas as _sil
+
+    _sil.usar_idioma(_sil.detectar_idioma(lineas))  # sílabas en el idioma de la letra
     palabras = []  # (linea, palabra_original, norm)
     for li, l in enumerate(lineas):
         for w in l.split():
@@ -756,7 +759,7 @@ def generar(args):
     h = {
         "TITLE": args.titulo,
         "ARTIST": args.artista,
-        "LANGUAGE": "Español",
+        "LANGUAGE": {"en": "Inglés"}.get(_sil.IDIOMA, "Español"),
         "YEAR": args.anio,
         "GENRE": args.genero,
         "CREATOR": "Karaoke (generado automáticamente)",
