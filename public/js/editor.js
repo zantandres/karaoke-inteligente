@@ -69,6 +69,7 @@ export class Editor {
     this.redo = [];
     this.dirty = false;
     this.melody = melodyCache.get(songId) || null;
+    this.melodyCoros = melodyCache.get(songId + '|coros') || null;
     this.root.querySelector('.ed-title').textContent = `${full.artist} — ${full.title}`;
     const trackSel = this.root.querySelector('.ed-track');
     trackSel.innerHTML = this.tracks.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
@@ -89,6 +90,7 @@ export class Editor {
     this.#status();
     requestAnimationFrame(this.frame);
     if (!this.melody) this.#loadMelody();
+    if (!this.melodyCoros) this.#loadCoros();
   }
 
   /** Si al crear se marcó "es dueto", dejarla lista para repartir las líneas. */
@@ -128,6 +130,29 @@ export class Editor {
 
   // ---------------------------------------------------------------- melodía del cantante
 
+  /** Curva de los coros (verde): si junto a la canción está "<nombre> [COROS].mp3" (el generador la deja ahí). */
+  async #loadCoros() {
+    const v = this.stems?.vocals;
+    if (!v || !/%5BVOC%5D|\[VOC\]/.test(v)) return;
+    const url = v.replace('%5BVOC%5D', '%5BCOROS%5D').replace('[VOC]', '[COROS]');
+    const id = this.song.id;
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return;
+      const audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await r.arrayBuffer());
+      const ch0 = audio.getChannelData(0);
+      const ch1 = audio.numberOfChannels > 1 ? audio.getChannelData(1) : ch0;
+      const mono = new Float32Array(ch0.length);
+      for (let i = 0; i < mono.length; i++) mono[i] = (ch0[i] + ch1[i]) * 0.5;
+      const m = await analyzeMelody(mono, audio.sampleRate, () => {});
+      melodyCache.set(id + '|coros', m);
+      if (this.song.id === id) this.melodyCoros = m;
+      const msg = this.root.querySelector('.ed-melody-msg');
+      if (msg && !msg.textContent) msg.innerHTML = '<span style="color:#ff7850">━ voz principal</span> · <span style="color:#50dcaa">━ coros</span>';
+      this.needsDraw = true;
+    } catch {}
+  }
+
   async #loadMelody() {
     const msg = this.root.querySelector('.ed-melody-msg');
     const url = this.stems?.status === 'ready' ? this.stems.vocals : null;
@@ -151,6 +176,7 @@ export class Editor {
       melodyCache.set(id, m);
       if (this.song.id === id) this.melody = m;
       msg.textContent = '';
+      if (this.melodyCoros) msg.innerHTML = '<span style="color:#ff7850">━ voz principal</span> · <span style="color:#50dcaa">━ coros</span>';
       this.#renderReview();
       this.#renderLines();
     } catch (e) {
@@ -569,12 +595,13 @@ export class Editor {
       if (s % 5 === 0) g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, xx + 3, 10);
     }
 
-    // melodía real del cantante (ajustada a la octava de las notas)
-    if (this.melody) {
-      const { midi, step } = this.melody;
+    // melodía real: coros en verde (debajo) y voz principal en naranja (encima), ajustadas a la octava de las notas
+    for (const [mel, color] of [[this.melodyCoros, 'rgba(80, 220, 170, .75)'], [this.melody, 'rgba(255, 120, 80, .85)']]) {
+      if (!mel) continue;
+      const { midi, step } = mel;
       const i0 = Math.max(0, Math.floor(t0 / step)), i1 = Math.min(midi.length, Math.ceil(t1 / step));
       let ref = 0;
-      g.fillStyle = 'rgba(255, 120, 80, .85)';
+      g.fillStyle = color;
       let ni = 0;
       const notes = this.notes;
       for (let i = i0; i < i1; i++) {
