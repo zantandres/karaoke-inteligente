@@ -17,6 +17,7 @@ NOMBRES = {
     "6-tramos": "6 · Alineador fonético por tramos (anclas de Whisper)",
     "7-global-pistas": "7 · Alineador fonético, canción entera guiada por Whisper",
     "8-optimizador": "8 · Optimizador letra a letra (principal y luego coros en los huecos)",
+    "9-lineas-ancladas": "9 · Líneas ancladas por Whisper + optimizador dentro de cada línea",
     "2-grande": "2 · Whisper grande",
     "3-grande-refinada": "3 · Whisper grande + refinar",
     "4-mms-letra": "4 · Alineador fonético con la letra",

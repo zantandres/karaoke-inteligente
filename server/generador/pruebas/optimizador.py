@@ -66,15 +66,18 @@ def a_cuadros(x, paso_x, n, seg):
 
 
 class Pista:
-    def __init__(self, y, voz10, db10, model, dic):
+    def __init__(self, y, voz10, db10, model, dic, db_ref10=None):
         self.pr, self.seg = escucha(y, model)
         n = self.pr.shape[0]
         self.n = n
         db = a_cuadros(db10, 0.01, n, self.seg)
         # "hay sonido" se mide por VOLUMEN, no por la curva de tono: las consonantes (s, sh, f, v) no tienen tono
         # pero suenan. Nitidez: 1 si suena fuerte (cerca de lo más fuerte de los ±2 s), 0 si está 30 dB abajo.
+        # lo más fuerte del momento se mide con TODA la voz (principal y coros): un residuo débil en una pista
+        # casi vacía no es "nítido" solo porque esa pista no tenga nada más fuerte
+        ref = db if db_ref10 is None else a_cuadros(db_ref10, 0.01, n, self.seg)
         w = int(2.0 / self.seg)
-        tope = np.array([db[max(0, i - w):i + w].max() for i in range(n)])
+        tope = np.array([ref[max(0, i - w):i + w].max() for i in range(n)])
         piso = max(-60.0, float(np.percentile(db, 95)) - 40.0)
         self.voz = (db > piso) & (db > tope - 30.0)
         self.nit = np.clip((db - (tope - 30.0)) / 15.0, 0, 1) * self.voz
