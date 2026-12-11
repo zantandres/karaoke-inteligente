@@ -12,7 +12,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from silabas import normalizar  # noqa: E402
 
 NOMBRES = {
+    "0-cruda": "0 · Escucha cruda (letra cada 0,02 s)",
     "1-actual": "1 · Whisper small (la actual)",
+    "6-tramos": "6 · Alineador fonético por tramos (anclas de Whisper)",
+    "7-global-pistas": "7 · Alineador fonético, canción entera guiada por Whisper",
     "2-grande": "2 · Whisper grande",
     "3-grande-refinada": "3 · Whisper grande + refinar",
     "4-mms-letra": "4 · Alineador fonético con la letra",
