@@ -129,7 +129,7 @@ export async function startServer({ appDir, dataDir }) {
       }
       if (parts[0] === 'api' && parts[1] === 'public' && parts[2] === 'tema') return json(res, { theme: config.theme || 'neon' });
       if (parts[0] === 'api' && parts[1] === 'public' && parts[2] === 'songs') {
-        return json(res, library.list().map((s) => ({ id: s.id, title: s.title, artist: s.artist, year: s.year, genre: s.genre, duet: s.duet, cover: s.cover ? fileUrl(s.id, s.cover) : null })));
+        return json(res, library.list().filter((s) => !s.dev).map((s) => ({ id: s.id, title: s.title, artist: s.artist, year: s.year, genre: s.genre, duet: s.duet, cover: s.cover ? fileUrl(s.id, s.cover) : null })));
       }
       if (parts[0] === 'api' && parts[1] === 'queue' && !parts[2]) {
         if (req.method === 'POST') {
@@ -310,7 +310,7 @@ export async function startServer({ appDir, dataDir }) {
               }
             }
             const sung = new Set(dj.history.map((h) => h.songId));
-            const pool = library.list().filter((x) => !sung.has(x.id) && !/\(autom|\(creada|\(2\)/i.test(x.title));
+            const pool = library.list().filter((x) => !x.dev && !sung.has(x.id) && !/\(autom|\(creada|\(2\)/i.test(x.title));
             const suggestions = pool.sort(() => Math.random() - 0.5).slice(0, 2);
             const t = transitionLine({ results: body.results, next, afterNext: body.afterNext, queueLeft: body.queueLeft || 0, history: dj.history, newRecord: body.newRecord, suggestions });
             text = t.text;

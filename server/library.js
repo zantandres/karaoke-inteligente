@@ -76,6 +76,8 @@ export class Library {
       genre: h.GENRE || '',
       language: h.LANGUAGE || '',
       creator: h.CREATOR || '',
+      // canciones dentro de "Canciones/En desarrollo": aparte del catálogo principal
+      dev: rel.split(path.sep)[0].toLowerCase() === 'en desarrollo',
       duet: /^P\s*[12]/m.test(text),
       audio,
       video: h.VIDEO ? find(h.VIDEO, /\.(mp4|m4v|webm|avi|mkv|flv|mpg|mpeg|divx|mov|wmv)$/i) : null,

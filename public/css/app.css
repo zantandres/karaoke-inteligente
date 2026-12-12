@@ -303,6 +303,9 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 22px 18px; display: flex; flex-direction: column; gap: 6px; text-align: left; transition: transform .12s, border-color .12s; }
 .tile:hover, .tile:focus-visible { transform: translateY(-3px); border-color: var(--accent); }
 .tile .i { font-size: 34px; }
+.tile.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; padding: 12px 18px; }
+.tile.wide .i { font-size: 24px; }
+.tile.wide .t { font-size: 16px; }
 .tile .t { font-size: 19px; font-weight: 800; }
 .tile .d { font-size: 13px; color: var(--muted); }
 .tile.big { grid-column: span 2; padding: 30px 26px; }

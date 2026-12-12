@@ -45,8 +45,17 @@ const close = (id) => $('#' + id).classList.add('hidden');
 async function loadLibrary(rescan = false) {
   const data = rescan ? await api('/api/rescan', { method: 'POST' }) : await api('/api/songs');
   state.songs = data.songs;
-  $('#lib-info').textContent = `${data.songs.length} canciones · ${data.songsDir || 'sin carpeta'}`;
+  infoLibrary(data.songsDir);
   filter();
+}
+
+function infoLibrary(dir = state.songsDir) {
+  state.songsDir = dir;
+  const n = state.songs.filter((s) => !!s.dev === !!state.dev).length;
+  $('#lib-info').textContent = state.dev
+    ? `En desarrollo · ${n} canciones (carpeta "En desarrollo")`
+    : `${n} canciones · ${dir || 'sin carpeta'}`;
+  document.querySelector('#library .brand').textContent = state.dev ? 'En desarrollo' : 'Karaoke';
 }
 
 function norm(s) {
@@ -55,9 +64,11 @@ function norm(s) {
 
 function filter() {
   const q = norm($('#search').value.trim());
+  // catálogo principal o "En desarrollo" (canciones en Canciones/En desarrollo)
+  const base = state.songs.filter((s) => !!s.dev === !!state.dev);
   state.shown = q
-    ? state.songs.filter((s) => norm(`${s.artist} ${s.title} ${s.genre} ${s.year || ''}`).includes(q))
-    : state.songs;
+    ? base.filter((s) => norm(`${s.artist} ${s.title} ${s.genre} ${s.year || ''}`).includes(q))
+    : base;
   state.sel = Math.min(state.sel, Math.max(0, state.shown.length - 1));
   renderGrid();
 }
@@ -74,7 +85,9 @@ function renderGrid() {
   grid.className = 'grid view-' + state.view;
   document.querySelectorAll('#view-switch button').forEach((b) => b.classList.toggle('on', b.dataset.view === state.view));
   if (!state.shown.length) {
-    grid.innerHTML = state.songs.length
+    grid.innerHTML = state.dev && !$('#search').value.trim()
+      ? `<div class="empty">No hay canciones en desarrollo.</div>`
+      : state.songs.length
       ? `<div class="empty">No hay canciones que coincidan con la búsqueda.</div>`
       : `<div class="empty">No encontré canciones.<br>Revisa la carpeta de canciones en <b>⚙ Ajustes</b>.</div>`;
     return;
@@ -1827,7 +1840,11 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   const go = b.dataset.go;
   if (go === 'home') { stopPreview(); show('home'); updateHomeQueue(); }
-  else if (go === 'library') { show('library'); select(state.sel); }
+  else if (go === 'library' || go === 'dev') {
+    const dev = go === 'dev';
+    if (!!state.dev !== dev) { state.dev = dev; state.sel = 0; infoLibrary(); filter(); }
+    show('library'); select(state.sel);
+  }
   else if (go === 'party') openPartySetup();
   else if (go === 'queue') openQueue();
   else if (go === 'studio') openStudio();
@@ -1941,7 +1958,7 @@ async function partyNextTurn() {
   let song = it && state.songs.find((s) => s.id === it.songId);
   if (!song) {
     it = null;
-    const pool = state.songs.filter((s) => !P.sung.has(s.id) && !/\(autom|\(creada/i.test(s.title) && (singers.length > 1 || !s.duet));
+    const pool = state.songs.filter((s) => !s.dev && !P.sung.has(s.id) && !/\(autom|\(creada/i.test(s.title) && (singers.length > 1 || !s.duet));
     song = pick(pool.length ? pool : state.songs);
   }
   const ch = P.challenges && Math.random() < 0.35 ? pick(CHALLENGES[singers.length > 1 ? 'duel' : 'solo']) : null;
