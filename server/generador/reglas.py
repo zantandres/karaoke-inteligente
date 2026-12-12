@@ -258,6 +258,12 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
         decision[li] = ("chocaba", decision[li][1])
     if sacadas:
         log("se sacan por quedar encima de la voz principal:", [lineas[i][:30] for i in sorted(sacadas)])
+    # opción (variable KARAOKE_SIN_COROS=1): solo la voz principal; lo del coro queda guardado invisible
+    if os.environ.get("KARAOKE_SIN_COROS"):
+        fuera = set(n[0] for n in notas if decision[n[0]][0] != "principal")
+        ocultas += [n for n in notas if n[0] in fuera]
+        notas = [n for n in notas if n[0] not in fuera]
+        log("sin coros: se dejan fuera", [lineas[i][:30] for i in sorted(fuera)])
 
     # ---- partes habladas/gritadas sin melodía: rap
     notas.sort(key=lambda n: (n[1], n[0]))
