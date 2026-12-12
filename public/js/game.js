@@ -3,7 +3,8 @@ import { beatToMs, msToBeat } from './parser.js';
 import { midiToName } from './pitch.js';
 
 const TOLERANCE = { easy: 2, medium: 1, hard: 0 }; // semitonos de margen
-const WEIGHT = { normal: 1, golden: 2, rap: 1, rapgolden: 2, freestyle: 0 };
+// El rap no suma ni resta: solo muestra dónde y cuándo decir cada sílaba (como las notas libres).
+const WEIGHT = { normal: 1, golden: 2, rap: 0, rapgolden: 0, freestyle: 0 };
 export const PLAYER_COLORS = ['#3fb6ff', '#ff5d8f', '#7be07b', '#ffb547'];
 const GOLD = '#ffd24a';
 
@@ -69,7 +70,7 @@ export class Game {
       p.score = 0;
       p.display = 0;
       p.lastMidi = null;
-      p.stats = { perfectLines: 0, goldenHit: 0, goldenTotal: p.flat.filter(({ n }) => n.type === 'golden' || n.type === 'rapgolden').length };
+      p.stats = { perfectLines: 0, goldenHit: 0, goldenTotal: p.flat.filter(({ n }) => n.type === 'golden').length };
     });
 
     // Voz de ayuda: cada nota tiene una "dificultad" de 0 a 1 (ver rateDifficulty)
@@ -327,7 +328,7 @@ export class Game {
     const cur = pl.flat[pl.ptr];
     if (!cur || cur.n.start > beat) return;
     const n = cur.n;
-    if (n.type === 'freestyle') return;
+    if (n.type === 'freestyle' || n.type === 'rap' || n.type === 'rapgolden') return; // sin puntaje ni voz dibujada
 
     let hit = false;
     let shown = null;
@@ -1086,8 +1087,26 @@ export class Game {
     for (const n of line.notes) {
       const nx = bx(n.start), nw = Math.max(6, bx(n.start + n.length) - nx);
       const ny = py(n.pitch) - barH / 2;
-      const golden = n.type === 'golden' || n.type === 'rapgolden';
+      const golden = n.type === 'golden';
       const rap = n.type === 'rap' || n.type === 'rapgolden';
+      if (rap) {
+        // rap: barra punteada que se va llenando mientras pasa (marca el ritmo, no se evalúa)
+        roundRect(g, nx, ny, nw, barH, (barH / 2) * this.T.noteRound);
+        const fr = Math.max(0, Math.min(1, (beat - n.start) / n.length));
+        if (fr > 0) {
+          g.save(); g.clip();
+          g.fillStyle = 'rgba(255,255,255,.28)';
+          g.fillRect(nx, ny, nw * fr, barH);
+          g.restore();
+        }
+        roundRect(g, nx, ny, nw, barH, (barH / 2) * this.T.noteRound);
+        g.setLineDash([3, 3]);
+        g.strokeStyle = 'rgba(255,255,255,.7)';
+        g.lineWidth = 2;
+        g.stroke();
+        g.setLineDash([]);
+        continue;
+      }
       roundRect(g, nx, ny, nw, barH, (barH / 2) * this.T.noteRound);
       if (n.type === 'freestyle') {
         g.setLineDash([5, 4]);
