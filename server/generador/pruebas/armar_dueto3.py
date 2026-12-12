@@ -139,6 +139,38 @@ def nota_fondo(a, b, p):
     return p if abs(d) <= 1 else p + d
 
 
+# MODO "unisono" (prueba 4): si la voz de coros copia la forma de la melodía (armonía paralela) se funde y se oye
+# como una sola voz -> el de fondo canta al unísono. Solo si las dos melodías se mueven distinto (se cruzan,
+# cambia el intervalo) el de fondo canta su propia línea.
+MODO = sys.argv[7] if len(sys.argv) > 7 else ""
+propia = [False] * N
+if MODO == "unisono":
+    inter = []
+    for _, _, _, a, b, p, _ in notas:
+        h = nota_fondo(a, b, p)
+        j0, j1 = fr(a), fr(b)
+        inter.append(np.nan if vc[j0:j1].sum() < 3 else h - p)
+    for j in range(N):
+        if not fondo[j]:
+            continue
+        a = notas[j][3]
+        vec = [inter[x] for x in range(N) if fondo[x] and abs(notas[x][3] - a) <= 1.0 and not np.isnan(inter[x])]
+        if len(vec) >= 3:
+            med = np.median(vec)
+            propia[j] = np.mean([abs(v - med) <= 1 for v in vec]) < 0.7
+    # tramos de "propia" de menos de 0,8 s se igualan al entorno
+    i = 0
+    while i < N:
+        j = i
+        while j + 1 < N and propia[j + 1] == propia[i] and fondo[j + 1]:
+            j += 1
+        if propia[i] and notas[j][4] - notas[i][3] < 0.8:
+            for x in range(i, j + 1):
+                propia[x] = False
+        i = j + 1
+    cont["propia_linea"] = sum(propia)
+
+
 # ---------- armar ----------
 def voz(cual):
     lineas = []
@@ -151,7 +183,7 @@ def voz(cual):
             if fuerte[j] == cual:
                 nueva.append((t, a, b, p, txt))
             elif fondo[j]:
-                nueva.append((t, a, b, nota_fondo(a, b, p), txt))
+                nueva.append((t, a, b, nota_fondo(a, b, p) if (MODO != "unisono" or propia[j]) else p, txt))
         if nueva:
             if nueva[0][4].startswith(" "):
                 nueva[0] = nueva[0][:4] + (nueva[0][4].lstrip(),)
@@ -161,11 +193,12 @@ def voz(cual):
 
 v1, v2_ = voz("1"), voz("2")
 print(f"{N1}: {len(v1)} líneas, {sum(len(x) for x in v1)} notas | {N2}: {len(v2_)} líneas, {sum(len(x) for x in v2_)} notas")
+print("modo:", MODO or "armonía verde")
 print("notas con voz fuerte:", {c: fuerte.count(c) for c in "12"}, cont)
 # resumen por línea: quién lleva la voz fuerte y dónde entra el otro
 for k, ln in enumerate(L):
     idx = [j for j in range(N) if notas[j][0] == k]
-    s = "".join(("L" if fuerte[j] == "1" else "P") + ("+" if fondo[j] else "") + " " for j in idx)
+    s = "".join(("L" if fuerte[j] == "1" else "P") + (("*" if propia[j] else "+") if fondo[j] else "") + " " for j in idx)
     t = ln[0][1]
     print(f"{int(t // 60)}:{t % 60:04.1f} {''.join(x[4] for x in ln)[:40]:40s} {s}")
 
@@ -184,7 +217,7 @@ def bloque(lineas):
 
 
 cab = {k: v for k, v in cab.items() if k not in ("BPM", "GAP", "P1", "P2", "DUETSINGERP1", "DUETSINGERP2")}
-cab["TITLE"] = cab.get("TITLE", "").split(" (prueba dueto")[0] + " (prueba dueto 3)"
+cab["TITLE"] = cab.get("TITLE", "").split(" (prueba dueto")[0] + (" (prueba dueto 4)" if MODO == "unisono" else " (prueba dueto 3)")
 lin = ["#" + k + ":" + v for k, v in cab.items()]
 lin += [f"#P1:{N1}", f"#P2:{N2}", "#BPM:600", f"#GAP:{int(round(gap * 1000))}", "P1"] + bloque(v1) + ["P2"] + bloque(v2_) + ["E"]
 open(SAL, "w", encoding="utf-8-sig", newline="\r\n").write("\n".join(lin) + "\n")
