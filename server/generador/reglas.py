@@ -171,6 +171,25 @@ def pulir(notas, ocultas, decision, lineas, db_p, db_c, FUERTE, log):
         log(f"sílabas ajustadas a donde suenan: {cambios}")
     notas = sorted(nuevas, key=lambda n: (n[1], n[0]))
 
+    # d) primera sílaba casi muda (>= 12 dB bajo el resto de la línea): quedó adelantada sobre silencio;
+    #    se pega justo antes de la sílaba siguiente (p. ej. el "Es" de "Escalade").
+    movidas = 0
+    for li in sorted(set(n[0] for n in notas)):
+        idx = [k for k, n in enumerate(notas) if n[0] == li]
+        if len(idx) < 3 or notas[idx[1]][4].strip().startswith("~"):
+            continue
+        n0, n1 = notas[idx[0]], notas[idx[1]]
+        d = db_de(li)
+        p = float(np.median(seg(d, n0[1], n0[2])))
+        r = float(np.median(np.concatenate([seg(d, notas[k][1], notas[k][2]) for k in idx[1:]])))
+        largo = n0[2] - n0[1]
+        nuevo_ini = n1[1] - 0.05 - largo
+        if r - p >= 12 and nuevo_ini - n0[1] > 0.1:
+            notas[idx[0]] = (n0[0], nuevo_ini, nuevo_ini + largo) + n0[3:]
+            movidas += 1
+    if movidas:
+        log(f"primeras sílabas mudas pegadas a la siguiente: {movidas}")
+
     # a) adlibs
     lineas_v = sorted(set(n[0] for n in notas))
     rango = {li: (min(n[1] for n in notas if n[0] == li), max(n[2] for n in notas if n[0] == li)) for li in lineas_v}
@@ -189,6 +208,12 @@ def pulir(notas, ocultas, decision, lineas, db_p, db_c, FUERTE, log):
         antes = a - rango[lineas_v[k - 1]][1] if k > 0 else 9
         despues = rango[lineas_v[j + 1]][0] - b if j + 1 < len(lineas_v) else 9
         k = j + 1
+        # e) suelta lejos de todo (> 5 s de silencio antes o después, sin contar el inicio/fin de la canción):
+        #    suele ser una palabra que quedó lejos de donde se canta (p. ej. "Yeah / Bizarrap" del final) -> invisible
+        primera, ultima = k - len(grupo) == 0, j + 1 >= len(lineas_v)
+        if max(0 if primera else antes, 0 if ultima else despues) > 5:
+            adlib_fuera.update(grupo)
+            continue
         if antes < 0.6 or despues < 0.6:
             continue
         for li in grupo:
