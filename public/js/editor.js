@@ -5,9 +5,7 @@ import { analyzeMelody, midiToName } from './pitch.js';
 const TYPES = [
   ['normal', 'Normal'],
   ['golden', 'Dorada ⭐'],
-  ['rap', 'Rap'],
-  ['rapgolden', 'Rap dorado'],
-  ['freestyle', 'Libre (sin puntaje)'],
+  ['freestyle', 'Opcional / rap (sin puntaje)'],
 ];
 const COLORS = { normal: '#3fb6ff', golden: '#ffd24a', rap: '#b57bff', rapgolden: '#ffb547', freestyle: '#8a8aa8' };
 // dueto: color de cada cantante y de las notas que cantan los dos
@@ -1509,7 +1507,7 @@ export class Editor {
       if (inp) { inp.focus(); inp.select(); }
       return true;
     }
-    const map = { s: () => this.splitSel(), m: () => this.mergeSel(), g: () => this.setType('golden'), r: () => this.setType('rap'), f: () => this.setType('freestyle'), b: () => this.toggleBreak(), l: () => this.playSelectedLine(), p: () => this.playSyllable(), n: () => this.addNoteAtPlayhead(), t: () => { const c = this.root.querySelector('.ed-tones'); c.checked = !c.checked; this.tones = c.checked; } };
+    const map = { s: () => this.splitSel(), m: () => this.mergeSel(), g: () => this.setType('golden'), r: () => this.setType('freestyle'), f: () => this.setType('freestyle'), b: () => this.toggleBreak(), l: () => this.playSelectedLine(), p: () => this.playSyllable(), n: () => this.addNoteAtPlayhead(), t: () => { const c = this.root.querySelector('.ed-tones'); c.checked = !c.checked; this.tones = c.checked; } };
     const fn = map[k.toLowerCase()];
     if (fn && !ctrl) return fn(), true;
     return false;

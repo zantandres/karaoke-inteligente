@@ -803,6 +803,8 @@ def generar(args):
             tipo = "*"
         if li in dudosas:
             tipo = "F"
+        if tipo == "R":
+            tipo = "F"  # rap = opcional (no se evalúa)
         out.append(f"{tipo} {b0} {largo} {p - 60} {texto}")
         prev_line = li
         prev_end = b0 + largo

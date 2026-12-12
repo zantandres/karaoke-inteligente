@@ -301,7 +301,8 @@ def escribir_ultrastar(notas, cabeceras, salida, bpm=600.0):
     doradas = set(k for d, k in largos[-max(1, len(largos) // 20):] if d >= 0.7)  # ~1 de cada 20, las más largas
     for k, n in enumerate(notas):
         li, a, z, p, txt = n[:5]
-        tipo = n[5] if len(n) > 5 else ":"  # ":" normal, "F" opcional, "R" rap
+        tipo = n[5] if len(n) > 5 else ":"  # ":" normal, "F" opcional (también lo hablado/rapeado)
+        tipo = "F" if tipo in ("R", "G") else tipo
         b0 = max(b(a), prev_fin or 0)
         largo = max(1, b(z) - b0)
         if prev_li is not None and li != prev_li:
@@ -365,7 +366,9 @@ def guardar_ocultas(salida, lineas, notas, decision, chocaban, quitado):
            for q in (quitado or [])]
     for li in sorted(set(n[0] for n in chocaban)):
         ns = [n for n in chocaban if n[0] == li]
-        out.append({"texto": lineas[li], "motivo": "choca con la voz principal", "desde": round(ns[0][1], 2),
+        motivo = {"adlib": "adlib que se oye bajito", "coros": "coro (generada sin coros)", "opcional": "coro (generada sin coros)",
+                  "respuesta": "coro (generada sin coros)"}.get(decision.get(li, ("",))[0], "choca con la voz principal")
+        out.append({"texto": lineas[li], "motivo": motivo, "desde": round(ns[0][1], 2),
                     "notas": [[round(n[1], 3), round(n[2], 3), n[3], n[4]] for n in ns]})
     out += [{"texto": lineas[li], "motivo": "no se oye"} for li, (d, _) in decision.items() if d == "quitar"]
     f = os.path.splitext(salida)[0] + ".ocultas.json"

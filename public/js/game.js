@@ -657,7 +657,7 @@ export class Game {
       const prog = n.length ? (beat - n.start) / n.length : beat >= n.start ? 1 : 0;
       // vinilo: la sílaba que suena da un saltito
       const yy = fx === 'vinyl' && prog > 0 && prog < 1 ? cy - size * 0.16 * Math.sin(prog * Math.PI) : cy;
-      g.font = `${n.type === 'freestyle' ? 'italic ' : ''}${weight} ${size}px ${T.display}`;
+      g.font = `${n.type === 'freestyle' || n.type === 'rap' || n.type === 'rapgolden' ? 'italic ' : ''}${weight} ${size}px ${T.display}`;
       paint(p.text, xx, yy, size, false, golden, 0);
       if (prog > 0) {
         g.save();
@@ -1088,9 +1088,9 @@ export class Game {
       const nx = bx(n.start), nw = Math.max(6, bx(n.start + n.length) - nx);
       const ny = py(n.pitch) - barH / 2;
       const golden = n.type === 'golden';
-      const rap = n.type === 'rap' || n.type === 'rapgolden';
+      const rap = n.type === 'rap' || n.type === 'rapgolden' || n.type === 'freestyle';
       if (rap) {
-        // rap: barra punteada que se va llenando mientras pasa (marca el ritmo, no se evalúa)
+        // opcional (y rap, que es lo mismo): barra punteada que se va llenando mientras pasa; no se evalúa
         roundRect(g, nx, ny, nw, barH, (barH / 2) * this.T.noteRound);
         const fr = Math.max(0, Math.min(1, (beat - n.start) / n.length));
         if (fr > 0) {
@@ -1288,7 +1288,7 @@ export class Game {
       const n = p.n;
       const w = widths[i];
       const golden = n.type === 'golden' || n.type === 'rapgolden';
-      g.font = `${n.type === 'freestyle' ? 'italic ' : ''}700 ${big}px ${this.T.display}`;
+      g.font = `${n.type === 'freestyle' || n.type === 'rap' || n.type === 'rapgolden' ? 'italic ' : ''}700 ${big}px ${this.T.display}`;
       g.fillStyle = golden ? this.T.lyricGold : this.T.lyric;
       g.fillText(p.text, cx, cy);
       const prog = n.length ? (beat - n.start) / n.length : beat >= n.start ? 1 : 0;
