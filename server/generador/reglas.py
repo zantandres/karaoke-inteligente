@@ -108,9 +108,9 @@ def _energia_db(voz16):
 
 def pulir(notas, ocultas, decision, lineas, db_p, db_c, FUERTE, log):
     """Últimos retoques (12-dic, Arcángel):
-    a) adlibs: línea de <= 2 palabras separada de las demás -> opcional; si además suena bajito -> invisible.
-    b) cada sílaba (con sus "~") se recorta al tramo donde suena a <= 12 dB de su punto más fuerte:
+    b) (primero) cada sílaba (con sus "~") se recorta al tramo donde suena a <= 12 dB de su punto más fuerte:
        corta colas que se apagan (eco/efecto), arrastres que casi no se oyen y sílabas puestas sobre silencio.
+    a) adlibs: línea de <= 2 palabras separada de las demás (>= 0,6 s) -> opcional; si además suena bajito -> invisible.
     c) un "~" encima de una línea invisible se quita (lo invisible no se rellena con la nota de al lado)."""
     import numpy as np
 
@@ -122,29 +122,6 @@ def pulir(notas, ocultas, decision, lineas, db_p, db_c, FUERTE, log):
         return x if len(x) else np.array([-200.0])
 
     notas = sorted(notas, key=lambda n: (n[1], n[0]))
-    # a) adlibs
-    lineas_v = sorted(set(n[0] for n in notas))
-    rango = {li: (min(n[1] for n in notas if n[0] == li), max(n[2] for n in notas if n[0] == li)) for li in lineas_v}
-    adlib_f, adlib_fuera = set(), set()
-    for k, li in enumerate(lineas_v):
-        if len(v2.convertir(lineas[li]).split()) > 2:
-            continue
-        a, b = rango[li]
-        antes = a - rango[lineas_v[k - 1]][1] if k > 0 else 9
-        despues = rango[lineas_v[k + 1]][0] - b if k + 1 < len(lineas_v) else 9
-        if antes < 0.6 or despues < 0.6:
-            continue
-        if float(np.median(seg(db_de(li), a, b))) < FUERTE:
-            adlib_fuera.add(li)
-        else:
-            adlib_f.add(li)
-    if adlib_f or adlib_fuera:
-        log("adlibs -> opcional:", [lineas[i][:25] for i in sorted(adlib_f)], "| invisibles:", [lineas[i][:25] for i in sorted(adlib_fuera)])
-    ocultas = ocultas + [n for n in notas if n[0] in adlib_fuera]
-    notas = [(n[0], n[1], n[2], n[3], n[4], "F") if n[0] in adlib_f else n for n in notas if n[0] not in adlib_fuera]
-    for li in adlib_fuera:
-        decision[li] = ("adlib", decision[li][1])
-
     # b) cada sílaba a donde suena
     nuevas, cambios = [], 0
     i = 0
@@ -158,7 +135,16 @@ def pulir(notas, ocultas, decision, lineas, db_p, db_c, FUERTE, log):
         d = db_de(grupo[0][0])
         x = seg(d, a, b)
         pico = float(x.max())
-        fuerte = np.where(x >= max(pico - 12, FUERTE - 15))[0]
+        on = x >= max(pico - 12, FUERTE - 15)
+        # solo cuenta lo que suena seguido (>= 0,05 s): un instante suelto es la cola de la sílaba vecina
+        fuerte, k0 = [], None
+        for k in range(len(on) + 1):
+            if k < len(on) and on[k]:
+                k0 = k if k0 is None else k0
+            elif k0 is not None:
+                if k - k0 >= 5:
+                    fuerte += list(range(k0, k))
+                k0 = None
         if pico < FUERTE - 15 or not len(fuerte):
             nuevas += grupo  # no se oye nada claro: se deja como está
             continue
@@ -183,7 +169,38 @@ def pulir(notas, ocultas, decision, lineas, db_p, db_c, FUERTE, log):
         nuevas += resto
     if cambios:
         log(f"sílabas ajustadas a donde suenan: {cambios}")
-    notas = nuevas
+    notas = sorted(nuevas, key=lambda n: (n[1], n[0]))
+
+    # a) adlibs
+    lineas_v = sorted(set(n[0] for n in notas))
+    rango = {li: (min(n[1] for n in notas if n[0] == li), max(n[2] for n in notas if n[0] == li)) for li in lineas_v}
+    adlib_f, adlib_fuera = set(), set()
+    corta = {li: len(v2.convertir(lineas[li]).split()) <= 2 for li in lineas_v}
+    k = 0
+    while k < len(lineas_v):
+        if not corta[lineas_v[k]]:
+            k += 1
+            continue
+        j = k
+        while j + 1 < len(lineas_v) and corta[lineas_v[j + 1]]:
+            j += 1  # varias líneas cortas seguidas (p. ej. "Yeah" / "Bizarrap") se evalúan juntas
+        grupo = lineas_v[k:j + 1]
+        a, b = rango[grupo[0]][0], rango[grupo[-1]][1]
+        antes = a - rango[lineas_v[k - 1]][1] if k > 0 else 9
+        despues = rango[lineas_v[j + 1]][0] - b if j + 1 < len(lineas_v) else 9
+        k = j + 1
+        if antes < 0.6 or despues < 0.6:
+            continue
+        for li in grupo:
+            # volumen donde hay notas (no en los silencios entre sílabas)
+            nivel = float(np.median(np.concatenate([seg(db_de(li), n[1], n[2]) for n in notas if n[0] == li])))
+            (adlib_fuera if nivel < FUERTE - 10 else adlib_f).add(li)  # solo lo casi inaudible queda invisible
+    if adlib_f or adlib_fuera:
+        log("adlibs -> opcional:", [lineas[i][:25] for i in sorted(adlib_f)], "| invisibles:", [lineas[i][:25] for i in sorted(adlib_fuera)])
+    ocultas = ocultas + [n for n in notas if n[0] in adlib_fuera]
+    notas = [(n[0], n[1], n[2], n[3], n[4], "F") if n[0] in adlib_f else n for n in notas if n[0] not in adlib_fuera]
+    for li in adlib_fuera:
+        decision[li] = ("adlib", decision[li][1])
 
     # c) "~" encima de lo invisible
     tramos_o = []
