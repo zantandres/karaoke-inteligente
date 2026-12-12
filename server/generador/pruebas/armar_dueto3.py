@@ -1,6 +1,7 @@
 # PRUEBA "dueto 3": reparto por tramos de tiempo, no por líneas.
 #   Voz fuerte (pista principal): quién es lo decide el timbre (resemblyzer, timbre.npy de armar_dueto2).
-#     Cambios de cantante de menos de 1 s dentro de una línea se ignoran; notas sin timbre claro heredan del vecino.
+#     Cambios de cantante de menos de 1 s dentro de una línea se ignoran; notas sin timbre claro heredan del vecino;
+#     a mitad de línea solo se cambia si el timbre del tramo nuevo es claro (>= 0,07), si no sigue quien venía.
 #   Voz de fondo (el otro cantante): canta si la pista de coros tiene voz y está a <= 6 dB de la principal
 #     (promedio en ~1 s). Calibrado con el oído del usuario (2:15 sí, 2:27/2:36/2:41/3:13/1:21 no).
 #     Continuidad: huecos < 1 s se rellenan, se completa la palabra, grupos cortos sueltos fuera.
@@ -17,7 +18,7 @@ import reglas  # noqa: E402
 import v2  # noqa: E402
 
 W, ENT, SAL, N1, N2, CAB = sys.argv[1:7]
-UMBRAL_DB, ZONA_TIMBRE = 6.0, 0.04
+UMBRAL_DB, ZONA_TIMBRE, CAMBIO_CLARO = 6.0, 0.04, 0.07
 _, L = ajuste.leer(ENT)
 cab, _ = ajuste.leer(CAB)
 VP, CO = v2.cargar(W + "/voz-principal.mp3"), v2.cargar(W + "/coros.mp3")
@@ -62,6 +63,20 @@ for k in range(len(L)):
             for x in range(i, j + 1):
                 fuerte[idx[x]] = vecino
         i = j + 1
+    # cambio a mitad de línea solo si el timbre del tramo nuevo es claro; si no, sigue quien venía cantando
+    i = 1
+    while i < len(idx):
+        if fuerte[idx[i]] != fuerte[idx[i - 1]]:
+            j = i
+            while j + 1 < len(idx) and fuerte[idx[j + 1]] == fuerte[idx[i]]:
+                j += 1
+            s = timbre(notas[idx[i]][3], notas[idx[j]][4])
+            if np.isnan(s) or abs(s) < CAMBIO_CLARO:
+                for x in range(i, j + 1):
+                    fuerte[idx[x]] = fuerte[idx[i - 1]]
+            i = j + 1
+        else:
+            i += 1
 
 
 # ---------- voz de fondo ----------
