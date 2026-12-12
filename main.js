@@ -1,6 +1,7 @@
 // Programa de escritorio: abre la ventana del juego y arranca el servidor interno.
 import { app, BrowserWindow, session, ipcMain, dialog, shell } from 'electron';
 import path from 'node:path';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { startServer } from './server/server.js';
 
@@ -73,6 +74,12 @@ app.whenReady().then(async () => {
   });
   win.webContents.on('before-input-event', (_e, input) => {
     if (input.type === 'keyDown' && input.key === 'F12') win.webContents.toggleDevTools();
+  });
+  // Errores de la pantalla (p. ej. si el juego deja de dibujar): se anotan en Datos/errores.log para poder revisarlos
+  win.webContents.on('console-message', (e) => {
+    if (e.level !== 'error') return;
+    const linea = `${new Date().toLocaleString()} ${e.message} (${e.sourceId}:${e.lineNumber})`;
+    fs.appendFile(path.join(dataDir, 'errores.log'), linea + '\n', () => {});
   });
   win.loadURL(srv.url);
 });
