@@ -400,6 +400,9 @@ export class Creator {
           // la pista de voz de la canción = la voz principal sola (el editor y la "voz guía" siguen al cantante)
           const vp = path.join(trabajo2, 'voz-principal.mp3');
           if (fs.existsSync(vp)) fs.copyFileSync(vp, path.join(folder, names.voc));
+          // y la de los coros: el editor la dibuja como la línea verde (el usuario la quiere SIEMPRE para editar)
+          const co = path.join(trabajo2, 'coros.mp3');
+          if (fs.existsSync(co)) fs.copyFileSync(co, path.join(folder, names.voc.replace('[VOC]', '[COROS]')));
           hecho = fs.existsSync(path.join(folder, names.txt));
           job.info.generador = 2;
         } catch (e) {
