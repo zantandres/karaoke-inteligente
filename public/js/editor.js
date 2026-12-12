@@ -530,7 +530,9 @@ export class Editor {
       lo = Math.min(lo, n.pitch);
       hi = Math.max(hi, n.pitch);
     }
-    if (!isFinite(lo)) [lo, hi] = this.lastRange || [-6, 10];
+    // sin notas a la vista (p. ej. la otra voz canta sola): se mantiene el último rango TAL CUAL. Antes se le volvía
+    // a sumar el margen en cada cuadro y la vista se abría sin parar (Do-1 a Do8).
+    if (!isFinite(lo)) return this.lastRange || (this.lastRange = [-11, 15]);
     lo -= 3; hi += 3;
     if (hi - lo < 16) { const c = (hi + lo) / 2; lo = Math.floor(c - 8); hi = lo + 16; }
     // suavizar el cambio para que no salte
