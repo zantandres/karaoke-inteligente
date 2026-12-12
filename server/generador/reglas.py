@@ -7,6 +7,10 @@
 #   6. Partes habladas/gritadas sin melodía    -> rap (R: se puntúa el ritmo, no la nota).
 #   7. Vocalizaciones (woh, oh, yeah, eh) no se exigen en la transcripción (nunca las escribe).
 #   8. Coro detectado solo por volumen: exige tono de voz en la pista de coros.
+#   9. REGLA DE VOZ (12-dic): una línea de la principal pasa al coro solo si el coro suena igual o más fuerte
+#      (>= principal - 3 dB) y además dice mejor la letra (alineación forzada). Glum 39/39, Caramelo 61/61.
+#  10. RESPUESTAS DEL CORO (12-dic): grupo de líneas cortas del coro (<= 3 palabras o <= 1,5 s) rodeado por la
+#      voz principal -> opcionales (F). Objeción denegada: "¡como idiota!" (aprobado por el usuario).
 # Lo que una regla saca se devuelve aparte (ocultas) para guardarlo invisible.
 # Probado primero aparte (pruebas/reglas.py) con "Objeción denegada" (31 minutos) y aprobado por el usuario.
 import difflib
@@ -19,6 +23,55 @@ import numpy as np
 
 import v2
 from silabas import normalizar, silabas
+
+
+def _db_tramo(voz16, a, b):
+    x = voz16[max(0, int(a * 16000)):max(0, int(b * 16000))].numpy()
+    return float(20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-9)) if len(x) else -180.0
+
+
+class Legibilidad:
+    """Qué tan bien dice una pista una línea de la letra: media de la seguridad del alineador fonético (MMS)
+    en los cuadros con letra, alineando a la fuerza el texto en ese tramo. Más cerca de 0 = se entiende mejor."""
+
+    def __init__(self, pistas):
+        import torch
+        from torchaudio.pipelines import MMS_FA as bundle
+
+        self.torch = torch
+        self.tok = bundle.get_tokenizer()
+        model = bundle.get_model(with_star=False).to(v2.DEV).eval()
+        self.em = {}
+        for clave, y in pistas.items():
+            sr, ch, mg = 16000, 30 * 16000, 2 * 16000
+            partes, pos = [], 0
+            with torch.inference_mode():
+                while pos < len(y):
+                    a, b = max(0, pos - mg), min(len(y), pos + ch + mg)
+                    e, _ = model(y[a:b].unsqueeze(0).to(v2.DEV))
+                    e = torch.log_softmax(e[0], -1).cpu()
+                    fps = e.shape[0] / ((b - a) / sr)
+                    i0 = round((pos - a) / sr * fps)
+                    partes.append(e[i0:i0 + round(min(ch, len(y) - pos) / sr * fps)])
+                    pos += ch
+            self.em[clave] = torch.cat(partes)
+            self.seg = (len(y) / sr) / self.em[clave].shape[0]
+        del model
+
+    def puntaje(self, clave, a, b, linea):
+        import torchaudio.functional as AF
+
+        palabras = [normalizar(w) for w in v2.convertir(linea).split() if normalizar(w)]
+        if not palabras:
+            return -9.0
+        E = self.em[clave]
+        f0, f1 = max(0, int(a / self.seg)), min(E.shape[0], int(b / self.seg))
+        t = [x for w in self.tok(palabras) for x in w]
+        if f1 - f0 < len(t) + 2:
+            return -9.0
+        al, sc = AF.forced_align(E[f0:f1].unsqueeze(0), self.torch.tensor([t], dtype=self.torch.int32), blank=0)
+        s = sc[0][al[0] != 0]
+        return float(s.mean()) if len(s) else -9.0
 
 
 def _parecido_cerca(linea, palabras_oidas, t0, t1, margen=3.0):
@@ -96,6 +149,22 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
     decision = {li: ("principal" if (li in res and res[li][0]) else "?", res[li][1] if li in res else None) for li in range(len(lineas))}
 
     # ---- líneas que no están en la voz principal: ¿coros? ¿suave? ¿nada?
+    # ---- regla de voz: la principal manda si suena; pasa al coro solo si el coro suena igual o más fuerte Y dice
+    # mejor la letra (p. ej. la principal grita encima del coro que lleva la letra)
+    try:
+        leg = Legibilidad({"p": VP, "c": CO})
+        for li in [l for l in decision if decision[l][0] == "principal"]:
+            t0, t1 = decision[li][1][0], decision[li][1][1]
+            a, b = t0 - 0.2, t1 + 0.2
+            dbp, dbc = _db_tramo(VP, a, b), _db_tramo(CO, a, b)
+            if dbc >= dbp - 3:
+                sp, sc = leg.puntaje("p", a, b, lineas[li]), leg.puntaje("c", a, b, lineas[li])
+                if sc > sp + 0.3:
+                    decision[li] = ("coros", (t0, t1, 1.0))
+                    log(f"regla de voz -> coros: {lineas[li][:40]} (vol P {dbp:.0f} C {dbc:.0f}, letra P {sp:.2f} C {sc:.2f})")
+        del leg
+    except Exception as e:  # sin la regla de voz se sigue como antes
+        log(f"regla de voz no disponible: {e}")
     principales = [li for li in decision if decision[li][0] == "principal"]
 
     def ventana(li_a, li_b):
@@ -204,6 +273,30 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
             notas = [(n[0], n[1], n[2], n[3], n[4], "R") if n[0] == li else n for n in notas]
             log(f"rap: {lineas[li][:40]} (tono {con_tono:.2f}, volumen {con_volumen:.2f})")
     notas.sort(key=lambda n: (n[1], n[0]))
+    # ---- respuestas del coro: grupos de líneas cortas del coro rodeados por la voz principal -> opcionales
+    con_notas = sorted(set(n[0] for n in notas))
+    quien = {li: ("C" if decision[li][0] == "coros" else "P" if decision[li][0] == "principal" else "-") for li in con_notas}
+
+    def corta(li):
+        ns = [n for n in notas if n[0] == li]
+        return len(v2.convertir(lineas[li]).split()) <= 3 or (max(n[2] for n in ns) - min(n[1] for n in ns)) <= 1.5
+
+    k = 0
+    while k < len(con_notas):
+        li = con_notas[k]
+        if quien[li] == "C" and corta(li):
+            j = k
+            while j < len(con_notas) and quien[con_notas[j]] == "C" and corta(con_notas[j]):
+                j += 1
+            if k > 0 and quien[con_notas[k - 1]] == "P" and j < len(con_notas) and quien[con_notas[j]] == "P":
+                grupo = set(con_notas[k:j])
+                notas = [(n[0], n[1], n[2], n[3], n[4], "F") if n[0] in grupo else n for n in notas]
+                for g in grupo:
+                    decision[g] = ("respuesta", decision[g][1])
+                log("respuestas del coro -> opcionales:", [lineas[g][:25] for g in sorted(grupo)])
+            k = j
+        else:
+            k += 1
     cuenta = {}
     for li in range(len(lineas)):
         cuenta[decision[li][0]] = cuenta.get(decision[li][0], 0) + 1

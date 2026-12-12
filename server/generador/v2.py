@@ -14,15 +14,15 @@ import torch
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import silabas as _sil  # noqa: E402
-from numeros import convertir as _convertir_es  # noqa: E402
+from numeros import convertir as _convertir_es, convertir_en as _convertir_en  # noqa: E402
 from silabas import normalizar, silabas  # noqa: E402
 
 IDIOMAS = {"es": "Español", "en": "Inglés"}
 
 
 def convertir(linea):
-    """Números a palabras (solo en español; en inglés se dejan como están)."""
-    return _convertir_es(linea) if _sil.IDIOMA == "es" else linea
+    """Números a palabras, en el idioma de la letra (antes en inglés se perdían: "37 years" -> "years")."""
+    return _convertir_es(linea) if _sil.IDIOMA == "es" else _convertir_en(linea)
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 
