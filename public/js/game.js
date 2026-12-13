@@ -566,6 +566,21 @@ export class Game {
       g.fillRect(0, y - 24, W, h + 24);
     }
 
+    const sh = this.lyricShift(pl, line);
+    const gapY = cy2 - cy;
+    if (sh.prev) {
+      g.save();
+      g.globalAlpha = 1 - sh.k;
+      g.font = `${weight} ${size}px ${T.display}`;
+      g.textAlign = 'center';
+      g.fillStyle = fx === 'vinyl' ? '#6b4a33' : fill;
+      g.fillText(sh.prev.notes.map(txt).join(''), W / 2, cy - gapY * 0.7 * sh.k);
+      g.restore();
+      g.textAlign = 'left';
+    }
+    g.save();
+    g.translate(0, gapY * (1 - sh.k));
+
     const parts = line.notes.map((n) => ({ n, text: txt(n) }));
     g.font = `${weight} ${size}px ${T.display}`;
     let widths = parts.map((p) => g.measureText(p.text).width);
@@ -676,6 +691,7 @@ export class Game {
       const s2 = size * 0.6;
       g.font = `${weight} ${s2}px ${T.display}`;
       g.textAlign = 'center';
+      g.globalAlpha = sh.k;
       if (fx === 'neon') {
         g.fillStyle = 'rgba(245,233,255,.6)';
         g.fillText(t2, W / 2, cy2);
@@ -684,6 +700,7 @@ export class Game {
         g.fillText(t2, W / 2, cy2);
       }
     }
+    g.restore();
     g.letterSpacing = '0px';
     g.textAlign = 'left';
     g.textBaseline = 'alphabetic';
@@ -728,7 +745,9 @@ export class Game {
     const baseSize = Math.max(20, Math.min(h * 0.34, W / 20, 66));
     const tNow = beatToMs(this.h, beat);
 
-    const drawLine = (l, cy, active) => {
+    const drawLine = (l, cy, active, alpha = 1) => {
+      g.save();
+      g.globalAlpha = alpha;
       const parts = l.notes.map((n) => ({ n, text: n.text.replace(/~/g, '').toLocaleUpperCase('es') }));
       let size = baseSize;
       g.font = `400 ${size}px ${T.display}`;
@@ -784,13 +803,17 @@ export class Game {
         }
         cx += w;
       });
+      g.restore();
     };
 
     g.textBaseline = 'middle';
     g.textAlign = 'left';
-    const mine = idx % 2;
-    drawLine(line, slots[mine], true);
-    if (other) drawLine(other, slots[1 - mine], false);
+    // la que se canta arriba; al terminar sube desvaneciéndose y la siguiente ocupa su lugar
+    const { k, prev } = this.lyricShift(pl, line);
+    const gap = slots[1] - slots[0];
+    if (prev) drawLine(prev, slots[0] - gap * 0.7 * k, false, 1 - k);
+    drawLine(line, slots[1] - gap * k, true);
+    if (other) drawLine(other, slots[1] + gap * 0.4 * (1 - k), false, k);
     g.textBaseline = 'alphabetic';
   }
 
@@ -1042,6 +1065,14 @@ export class Game {
   }
 
   /** La línea que corresponde mostrar en este momento. */
+  /** Transición al cambiar de línea: la cantada sube y se desvanece, la siguiente sube a su lugar. */
+  lyricShift(pl, line) {
+    const s = pl._ly || (pl._ly = { line: null, prev: null, t0: 0 });
+    if (s.line !== line) { s.prev = s.line; s.line = line; s.t0 = performance.now(); }
+    const k = s.prev ? Math.min(1, (performance.now() - s.t0) / 380) : 1;
+    return { k: 1 - Math.pow(1 - k, 3), prev: k < 1 ? s.prev : null };
+  }
+
   lineAt(pl, beat) {
     for (let i = 0; i < pl.lines.length; i++) {
       const l = pl.lines[i];
@@ -1265,6 +1296,18 @@ export class Game {
     }
     let cx = W / 2 - total / 2;
     const cy = y + 32;
+    const sh = this.lyricShift(pl, line);
+    const gapY = 38;
+    if (sh.prev) {
+      g.save();
+      g.globalAlpha = 1 - sh.k;
+      g.textAlign = 'center';
+      g.fillStyle = fill;
+      g.fillText(sh.prev.notes.map((n) => n.text.replace(/~/g, '')).join(''), W / 2, cy - gapY * 0.6 * sh.k);
+      g.restore();
+    }
+    g.save();
+    g.translate(0, gapY * (1 - sh.k));
 
     // Aviso: barra que se acerca cuando la línea viene después de una pausa
     const idx = pl.lines.indexOf(line);
@@ -1309,8 +1352,10 @@ export class Game {
       g.font = `500 ${big * 0.62}px ${this.T.display}`;
       g.textAlign = 'center';
       g.fillStyle = 'rgba(255,255,255,.55)';
+      g.globalAlpha = sh.k;
       g.fillText(next.notes.map((n) => n.text.replace(/~/g, '')).join(''), W / 2, y + 70);
     }
+    g.restore();
     g.textBaseline = 'alphabetic';
   }
 }
