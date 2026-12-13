@@ -95,6 +95,8 @@ export class StemService {
 function run(cmd, args, onErr) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    // prioridad baja: crear/separar en segundo plano no debe trabar el juego
+    try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
     let tail = '';
     p.stderr.on('data', (d) => {
       const s = d.toString();

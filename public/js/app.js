@@ -921,7 +921,12 @@ async function startQueueItem(it, { introduced = false } = {}) {
   close('queue');
   close('setup');
   stopPreview();
-  const song = state.songs.find((s) => s.id === it.songId);
+  let song = state.songs.find((s) => s.id === it.songId);
+  if (!song) {
+    // puede ser recién creada y la lista local aún no la tiene: pedir la lista otra vez antes de descartarla
+    await loadLibrary().catch(() => {});
+    song = state.songs.find((s) => s.id === it.songId);
+  }
   if (!song) {
     await api(`/api/queue/${it.id}`, { method: 'DELETE' });
     return;
@@ -1136,6 +1141,8 @@ function connectEvents() {
     state.queue = JSON.parse(e.data);
     updateQueueUI();
   });
+  // una canción nueva quedó lista (p. ej. pedida desde el celular): traer la lista nueva sin reiniciar
+  ev.addEventListener('library', () => { loadLibrary().catch(() => {}); });
   ev.addEventListener('perfiles', (e) => {
     state.profiles = JSON.parse(e.data);
     if (isOpen('profiles')) renderProfiles();

@@ -513,9 +513,10 @@ function ytArgs() {
 
 function capture(cmd, args) {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { windowsHide: true, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }, (e, out, err) =>
+    const p = execFile(cmd, args, { windowsHide: true, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }, (e, out, err) =>
       e ? reject(new Error(String(err || e.message).trim().split('\n').pop())) : resolve(String(out)),
     );
+    try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
   });
 }
 
@@ -706,6 +707,8 @@ export function duration(ffprobe, file) {
 function run(cmd, args, onErr, onLine) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    // prioridad baja: crear/separar en segundo plano no debe trabar el juego
+    try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
     let tail = '';
     let buf = '';
     p.stderr.on('data', (d) => {
