@@ -11,6 +11,9 @@
 #      (>= principal - 3 dB) y además dice mejor la letra (alineación forzada). Glum 39/39, Caramelo 61/61.
 #  10. RESPUESTAS DEL CORO (12-dic): grupo de líneas cortas del coro (<= 3 palabras o <= 1,5 s) rodeado por la
 #      voz principal -> opcionales (F). Objeción denegada: "¡como idiota!" (aprobado por el usuario).
+#  11. CORO SOLO (13-dic): donde la voz principal calla y el coro canta fuerte (>= 1 s; p. ej. un coro con efecto que
+#      el separador dejó entero en la pista de coros), la primera pasada escucha el coro para ubicar la letra.
+#      Sin esto la letra se apretaba donde sí hay voz principal (Blank Space 58-66 s) y el tramo quedaba vacío.
 # Lo que una regla saca se devuelve aparte (ocultas) para guardarlo invisible.
 # Probado primero aparte (pruebas/reglas.py) con "Objeción denegada" (31 minutos) y aprobado por el usuario.
 import difflib
@@ -20,6 +23,7 @@ import sys
 
 
 import numpy as np
+import torch
 
 import v2
 from silabas import normalizar, silabas
@@ -97,6 +101,40 @@ def es_vocalizacion(linea):
     """"Woh-oh-oh", "Oh-oh, eh", "Yeah": la transcripción nunca las escribe, no se le exigen."""
     ws = [w for w in re.split(r"[\s\-,.!¡?¿']+", linea.lower()) if w]
     return bool(ws) and all(VOCAL.match(w) for w in ws)
+
+
+def _tramos_largos(m, min_len, cerrar):
+    """Máscara por cuadro: cierra huecos cortos (< cerrar) y deja solo tramos de al menos min_len cuadros."""
+    m = m.copy()
+    idx = np.flatnonzero(np.diff(np.r_[0, m.astype(np.int8), 0]))
+    ini, fin = idx[0::2], idx[1::2]
+    for a, b in zip(fin[:-1], ini[1:]):
+        if b - a < cerrar:
+            m[a:b] = True
+    idx = np.flatnonzero(np.diff(np.r_[0, m.astype(np.int8), 0]))
+    for a, b in zip(idx[0::2], idx[1::2]):
+        if b - a < min_len:
+            m[a:b] = False
+    return m
+
+
+def voz_para_ubicar(VP, CO, db_p, db_c, FUERTE, log):
+    """Voz principal + el coro SOLO en los tramos donde la principal calla y el coro canta fuerte (regla 11)."""
+    if os.environ.get("KARAOKE_SIN_CORO_SOLO"):
+        return VP
+    n = min(len(db_p), len(db_c))
+    solo = _tramos_largos((db_p[:n] <= FUERTE - 6) & (db_c[:n] > FUERTE), min_len=100, cerrar=40)
+    if not solo.any():
+        return VP
+    idx = np.flatnonzero(np.diff(np.r_[0, solo.astype(np.int8), 0]))
+    log("coro solo (se escucha el coro para ubicar):", [(round(a / 100, 1), round(b / 100, 1)) for a, b in zip(idx[0::2], idx[1::2])])
+    suave = np.convolve(solo.astype(np.float32), np.ones(10) / 10, mode="same")  # rampa de 0,1 s
+    m = np.repeat(suave, 160)
+    L = min(len(VP), len(CO))
+    m = np.pad(m, (0, max(0, L - len(m))))[:L]
+    out = VP.clone()
+    out[:L] += CO[:L] * torch.from_numpy(m)
+    return out
 
 
 def _energia_db(voz16):
@@ -247,11 +285,12 @@ def ubicar_con_reglas(VP, CO, lineas, oido_p, oido_c, dbg=False):
     db_p, db_c = _energia_db(VP), _energia_db(CO)
     ref_db = float(np.percentile(db_p, 95))  # volumen de las partes fuertes de la voz principal
     FUERTE, SUAVE = ref_db - 25, ref_db - 45  # sobre FUERTE se canta claro; entre SUAVE y FUERTE, apenas se oye
+    VPu = voz_para_ubicar(VP, CO, db_p, db_c, FUERTE, log)  # regla 11
 
     # ---- pasada 1 (repetida): ¿qué líneas canta la voz principal? Las que la transcripción NO oye en la voz
     # principal se sacan y se vuelve a ubicar el resto (para que no aplasten a las demás).
     def evaluar(ids):
-        ub = v2.ubicar(VP, [lineas[i] for i in ids], pistas=True, palabras_oidas=oido_p)
+        ub = v2.ubicar(VPu, [lineas[i] for i in ids], pistas=True, palabras_oidas=oido_p)
         por = {}
         for k, w, sp in ub:
             if sp:
