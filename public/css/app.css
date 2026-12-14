@@ -416,3 +416,13 @@ body.kb-nav #setup .seg button:focus, body.kb-nav #setup .pf-pick button:focus {
 #setup .setup-cols > .field > label { flex: 0 0 11em; }
 #setup #setup-sound { flex: 1; }
 #setup #setup-sound .srow { display: block; }
+#setup .field, #setup .player > div { scroll-margin: 16px; }
+
+/* Barras de desplazamiento con los colores del tema */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 70%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: padding-box; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-button:single-button, ::-webkit-scrollbar-button:vertical:decrement, ::-webkit-scrollbar-button:vertical:increment { display: none !important; height: 0 !important; width: 0 !important; background: none; }
+::-webkit-scrollbar-corner { background: transparent; }

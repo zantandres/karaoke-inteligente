@@ -1092,7 +1092,13 @@ function navFocus(el) {
   document.body.classList.add('kb-nav');
   if (!/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(el.tagName) && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); // tarjetas hechas con div
   el.focus({ preventScroll: true });
-  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // mostrar la fila completa (con su texto de ayuda), no solo el botón
+  const row = el.closest('.field, .player > div, .srow') || el;
+  row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // si es la última opción de un cuadro con desplazamiento, bajar hasta el fondo para que se vea entera
+  let sc = row.parentElement;
+  while (sc && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+  if (sc && sc !== document.body && !navItems(sc).some((x) => row.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING && !row.contains(x))) sc.scrollTop = sc.scrollHeight;
   if (el.classList.contains('card') && el.dataset.i) select(+el.dataset.i);
 }
 function navMove(root, key) {
@@ -1114,6 +1120,9 @@ function navMove(root, key) {
     const score = main + Math.abs(side) * (overlap > 0 ? 0.5 : 3);
     if (score < bestScore) { bestScore = score; best = el; }
   }
+  // desde los botones fijos de abajo, ▲ va siempre a la última opción (aunque esté fuera de la vista)
+  const foot = cur.closest('.row.end');
+  if (foot && key === 'ArrowUp') best = items.filter((x) => !foot.contains(x) && (x.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING)).pop() || best;
   if (!best) return;
   // al entrar a un grupo de opciones, caer en la que está elegida
   const g = best.closest('.seg, .pf-pick');
