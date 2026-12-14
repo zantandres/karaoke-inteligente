@@ -383,3 +383,15 @@ details.pron summary { cursor: pointer; font-weight: 700; }
 /* Movimiento con flechas (teclado o control remoto del celular): marco bien visible en lo elegido */
 body.kb-nav :focus { outline: 3px solid var(--accent) !important; outline-offset: 3px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); }
 body.kb-nav .tile:focus { transform: translateY(-3px); border-color: var(--accent); }
+
+/* Antes de cantar: una sola columna de filas "nombre ◀ valor ▶", fácil de recorrer con flechas o el control del celular */
+#setup .panel { max-height: 94vh; overflow-y: auto; }
+#setup .setup-cols { grid-template-columns: 1fr; gap: 10px; }
+#setup .setup-cols > div > .field, #setup .setup-cols > .field { display: grid; grid-template-columns: 10em 1fr; align-items: center; gap: 10px; margin: 0; }
+#setup .players { margin-top: 10px; gap: 10px; }
+#setup .player { grid-template-columns: 1fr; gap: 6px; padding: 10px 14px; }
+#setup .player > div:not(.muted) { display: grid; grid-template-columns: 10em 1fr; align-items: center; gap: 10px; }
+#setup .player label { margin: 0; font-size: 14px; }
+#setup .player select, #setup .player input { max-width: 420px; }
+#setup .row.end { position: sticky; bottom: -1px; background: var(--panel); padding-top: 10px; }
+body.kb-nav #setup .seg button:focus, body.kb-nav #setup .pf-pick button:focus { outline-offset: -3px; }

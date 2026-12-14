@@ -324,7 +324,7 @@ async function openSetup(song, queueItem = null) {
   renderSound($('#setup-sound'), 'song-compact');
   watchStems(full.id);
   watchVideo(full.id, (st) => ($('#setup-video').textContent = videoText(st)));
-  $('#setup-go').focus();
+  navFocus($('#setup-go')); // ya elegido: OK y a cantar
 }
 
 function videoText(st) {
@@ -1108,6 +1108,15 @@ function navKey(e, root) {
   const horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
   if (e.key.startsWith('Arrow')) {
     if (inRoot && el.tagName === 'TEXTAREA') return false;
+    // grupo de opciones (botones lado a lado, como Original / Sin voz / Voz guía): ◀ ▶ elige la vecina, como en una consola
+    const grp = inRoot && horiz && el.tagName === 'BUTTON' && el.closest('.seg, .pf-pick');
+    if (grp) {
+      e.preventDefault();
+      const bs = [...grp.querySelectorAll('button')].filter((b) => !b.closest('.hidden') && b.getBoundingClientRect().width > 0);
+      const nb = bs[bs.indexOf(el) + (e.key === 'ArrowRight' ? 1 : -1)];
+      if (nb) { navFocus(nb); if (!nb.classList.contains('on')) nb.click(); }
+      return true;
+    }
     if (inRoot && horiz && el.tagName === 'INPUT' && !/^(checkbox|radio|range|button)$/.test(el.type)) return false; // mover el cursor del texto
     if (inRoot && horiz && (el.type === 'range' || el.tagName === 'SELECT')) {
       if (e.isTrusted) return true; // el navegador ya lo cambia solo
