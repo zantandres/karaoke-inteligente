@@ -1059,8 +1059,98 @@ function stopMicTest() {
 
 // ------------------------------------------------------------ teclado
 
+// Moverse con flechas por cualquier pantalla o ventana (teclado del PC y control remoto del celular):
+// las flechas saltan al botón más cercano en esa dirección, Enter lo aprieta.
+const NAV_SEL = 'button, input:not([type=hidden]), select, textarea, a[href], [tabindex]:not([tabindex="-1"]), .pf-card';
+function navRoot() {
+  const ovs = [...document.querySelectorAll('.overlay:not(.hidden)')];
+  return ovs[ovs.length - 1] || document.querySelector('.screen.active');
+}
+function navItems(root) {
+  return [...root.querySelectorAll(NAV_SEL)].filter((el) => {
+    if (el.disabled || el.closest('.hidden')) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+  });
+}
+function navFocus(el) {
+  document.body.classList.add('kb-nav');
+  if (!/^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(el.tagName) && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); // tarjetas hechas con div
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (el.classList.contains('card') && el.dataset.i) select(+el.dataset.i);
+}
+function navMove(root, key) {
+  const items = navItems(root);
+  if (!items.length) return;
+  const cur = root.contains(document.activeElement) && items.includes(document.activeElement) ? document.activeElement : null;
+  if (!cur) return navFocus(items.find((x) => x.matches('.btn.big:not(.ghost), .tile.big')) || items[0]);
+  const a = cur.getBoundingClientRect();
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of items) {
+    if (el === cur) continue;
+    const b = el.getBoundingClientRect();
+    const dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
+    const [main, side] = key === 'ArrowRight' ? [dx, dy] : key === 'ArrowLeft' ? [-dx, dy] : key === 'ArrowDown' ? [dy, dx] : [-dy, dx];
+    if (main <= 2) continue;
+    // si se superponen en el otro eje (misma fila/columna) se prefiere aunque esté más lejos
+    const overlap = key === 'ArrowRight' || key === 'ArrowLeft' ? Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) : Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const score = main + Math.abs(side) * (overlap > 0 ? 0.5 : 3);
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) navFocus(best);
+}
+/** true si la tecla quedó atendida. */
+function navKey(e, root) {
+  const el = document.activeElement;
+  const inRoot = el && root.contains(el) && el !== document.body;
+  const horiz = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+  if (e.key.startsWith('Arrow')) {
+    if (inRoot && el.tagName === 'TEXTAREA') return false;
+    if (inRoot && horiz && el.tagName === 'INPUT' && !/^(checkbox|radio|range|button)$/.test(el.type)) return false; // mover el cursor del texto
+    if (inRoot && horiz && (el.type === 'range' || el.tagName === 'SELECT')) {
+      if (e.isTrusted) return true; // el navegador ya lo cambia solo
+      const d = e.key === 'ArrowRight' ? 1 : -1;
+      if (el.type === 'range') { d > 0 ? el.stepUp() : el.stepDown(); el.dispatchEvent(new Event('input', { bubbles: true })); }
+      else el.selectedIndex = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + d));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      e.preventDefault();
+      return true;
+    }
+    e.preventDefault();
+    navMove(root, e.key);
+    return true;
+  }
+  if (e.key === 'Enter' && inRoot) {
+    if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(el.type))) return false;
+    if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change', { bubbles: true })); }
+    else el.click();
+    e.preventDefault();
+    return true;
+  }
+  return false;
+}
+document.addEventListener('mousedown', () => document.body.classList.remove('kb-nav'));
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'F11') { e.preventDefault(); window.desktop?.toggleFullscreen(); return; }
+  // Flechas/Enter genéricos en ventanas y pantallas de menú (no en la biblioteca ni el editor, que tienen los suyos)
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.key) && !$('#studio').classList.contains('active') && !isOpen('dj')) {
+    const root = navRoot();
+    const isOverlay = root?.classList.contains('overlay');
+    const playing = $('#play').classList.contains('active');
+    const ae = document.activeElement;
+    // en la biblioteca, la grilla de canciones y el buscador usan su propio movimiento
+    const libGrid = root?.id === 'library' && (!root.contains(ae) || ae === $('#search') || ae.classList.contains('card'));
+    if (root && (isOverlay || (!playing && !libGrid)) && navKey(e, root)) return;
+  }
+  // Atrás en pantallas sin ventana abierta: volver al menú principal
+  if (e.key === 'Escape' && !document.querySelector('.overlay:not(.hidden)') && document.activeElement !== $('#search')) {
+    const scr = document.querySelector('.screen.active');
+    const back = scr && scr.id !== 'play' && scr.id !== 'studio' && [...scr.querySelectorAll('[data-go="home"]')].find((b) => b.getBoundingClientRect().width > 0);
+    if (back) { e.preventDefault(); back.click(); return; }
+  }
 
   // Menú y Modo Fiesta: sin atajos de biblioteca
   if (['home', 'party', 'party-setup'].some((id) => $('#' + id).classList.contains('active')) && !isOpen('profiles') && !isOpen('pf-edit') && !isOpen('settings') && !isOpen('queue')) return;

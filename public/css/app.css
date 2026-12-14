@@ -379,3 +379,7 @@ details.pron summary { cursor: pointer; font-weight: 700; }
 .ed-alertas-nav { display: flex; align-items: center; gap: 6px; }
 .ed-alertas-nav b { flex: 1; color: #ffb547; }
 .ed-alertas-motivo { margin: 6px 0 0; }
+
+/* Movimiento con flechas (teclado o control remoto del celular): marco bien visible en lo elegido */
+body.kb-nav :focus { outline: 3px solid var(--accent) !important; outline-offset: 3px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); }
+body.kb-nav .tile:focus { transform: translateY(-3px); border-color: var(--accent); }
