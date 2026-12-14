@@ -45,6 +45,19 @@ fetch('/api/public/tema').then((r) => r.json()).then((t) => { document.documentE
   .cancel { width: 100%; margin-top: 8px; padding: 12px; border-radius: 14px; border: 0; background: transparent; color: var(--muted); font-size: 16px; }
   .toast { position: fixed; left: 14px; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); background: #1f8f4e; color: #fff; padding: 14px; border-radius: 12px; font-weight: 700; text-align: center; z-index: 20; transition: opacity .3s; }
   .hidden { display: none !important; }
+  #ctl { padding-top: 6px; }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 320px; margin: 6px auto 16px; }
+  .pad button, .acts button { padding: 18px 0; font-size: 26px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-weight: 700; touch-action: manipulation; }
+  .pad button:active, .acts button:active { background: var(--accent); color: #031522; }
+  .pad .ok { background: var(--accent); color: #031522; font-size: 20px; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .acts button { font-size: 15px; padding: 14px 6px; }
+  .ctl-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+  .ctl-row input[type=range] { flex: 1; padding: 0; }
+  .cq { display: flex; align-items: center; gap: 6px; padding: 8px; background: var(--panel); border-radius: 10px; margin-bottom: 6px; }
+  .cq .t { flex: 1; font-size: 14px; }
+  .cq button { width: 38px; height: 38px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 16px; }
+  .dueno-btn { background: none; border: 0; color: var(--muted, #888); font-size: 13px; margin: 18px auto 0; display: block; text-decoration: underline; }
   .yt { margin-top: 14px; background: var(--panel); border-radius: 14px; padding: 12px; }
   .yt h3 { margin: 0 0 4px; font-size: 16px; }
   .yt p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
@@ -67,7 +80,7 @@ fetch('/api/public/tema').then((r) => r.json()).then((t) => { document.documentE
 <header>
   <h1>🎤 Karaoke · Pedir canción</h1>
   <button class="me" id="me-btn"><span class="ph">👤</span><span id="me-name">¿Quién eres? Toca aquí</span></button>
-  <div class="tabs"><button data-tab="songs" class="on">Canciones</button><button data-tab="queue">Cola <span id="qcount"></span></button></div>
+  <div class="tabs"><button data-tab="songs" class="on">Canciones</button><button data-tab="queue">Cola <span id="qcount"></span></button><button data-tab="ctl" id="tab-ctl" class="hidden">🎮 Control</button></div>
   <input id="q" type="search" placeholder="Buscar canción o artista…" autocomplete="off">
 </header>
 <main>
@@ -79,6 +92,22 @@ fetch('/api/public/tema').then((r) => r.json()).then((t) => { document.documentE
     <div id="yt-res" style="margin-top:10px"></div>
   </div>
   <div id="queue" class="hidden"></div>
+  <div id="ctl" class="hidden">
+    <div class="pad">
+      <span></span><button data-k="ArrowUp">▲</button><span></span>
+      <button data-k="ArrowLeft">◀</button><button data-k="Enter" class="ok">OK</button><button data-k="ArrowRight">▶</button>
+      <button data-k="Escape" style="font-size:15px">↩ Atrás</button><button data-k="ArrowDown">▼</button><span></span>
+    </div>
+    <div class="acts">
+      <button data-a="pausa">⏸ Pausar</button><button data-a="seguir">▶ Seguir</button>
+      <button data-a="saltar">⏭ Saltar canción</button><button data-a="menu">🏠 Volver al menú</button>
+    </div>
+    <div class="ctl-row">🔊 Música <input type="range" id="ctl-vol" min="0" max="100"></div>
+    <div class="ctl-row"><label><input type="checkbox" id="ctl-ped" style="width:auto"> Invitados pueden pedir canciones</label></div>
+    <div id="ctl-q"></div>
+    <button class="dueno-btn" id="ctl-out">Salir del modo dueño</button>
+  </div>
+  <button class="dueno-btn" id="dueno-in">🔑 Soy el dueño</button>
 </main>
 
 <div id="sheet" class="sheet hidden">
@@ -179,6 +208,8 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
   $('#songs').classList.toggle('hidden', b.dataset.tab !== 'songs');
   $('#queue').classList.toggle('hidden', b.dataset.tab !== 'queue');
+  $('#ctl').classList.toggle('hidden', b.dataset.tab !== 'ctl');
+  if (b.dataset.tab === 'ctl') ctlEstado();
   $('#q').classList.toggle('hidden', b.dataset.tab !== 'songs');
   renderYt();
 });
@@ -224,7 +255,7 @@ function toast(t) {
 // Cola en vivo
 function live() {
   const ev = new EventSource('/api/events');
-  ev.addEventListener('queue', (e) => { queue = JSON.parse(e.data); render(); });
+  ev.addEventListener('queue', (e) => { queue = JSON.parse(e.data); render(); if (dueno) renderCtlQ(); });
   ev.onerror = () => { ev.close(); setTimeout(live, 3000); };
 }
 // ---------- perfil (quién soy)
@@ -279,6 +310,46 @@ $('#pf-save').addEventListener('click', async () => {
   $('#pf-sheet').classList.add('hidden');
   toast(`¡Hola, ${name}! 🎤`);
 });
+
+// ---------- Modo dueño
+let dueno = localStorage.getItem('dueno') || '';
+async function dPost(path, body = {}) {
+  const r = await fetch('/api/dueno/' + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-dueno': dueno }, body: JSON.stringify(body) }).then((x) => x.json()).catch(() => ({ error: 'Sin conexión con el karaoke' }));
+  if (r.relogin) { duenoOff(); toast('Hay que volver a poner la clave'); }
+  else if (r.error) toast(r.error);
+  return r;
+}
+function duenoOn() { $('#tab-ctl').classList.remove('hidden'); $('#dueno-in').classList.add('hidden'); }
+function duenoOff() { dueno = ''; localStorage.removeItem('dueno'); $('#tab-ctl').classList.add('hidden'); $('#dueno-in').classList.remove('hidden'); if (!$('#ctl').classList.contains('hidden')) document.querySelector('.tabs button').click(); }
+$('#dueno-in').addEventListener('click', async () => {
+  const pin = prompt('Clave de dueño');
+  if (!pin) return;
+  const r = await fetch('/api/dueno/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json()).catch(() => ({ error: 'Sin conexión' }));
+  if (r.error) return toast(r.error);
+  dueno = r.token; localStorage.setItem('dueno', dueno); duenoOn(); $('#tab-ctl').click();
+});
+$('#ctl-out').addEventListener('click', duenoOff);
+$('#ctl').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (navigator.vibrate) navigator.vibrate(15);
+  if (b.dataset.k) dPost('tecla', { key: b.dataset.k });
+  if (b.dataset.a) dPost('accion', { a: b.dataset.a });
+  if (b.dataset.del) dPost('cola', { borrar: b.dataset.del });
+  if (b.dataset.mv) dPost('cola', { mover: b.dataset.mv, d: +b.dataset.d });
+});
+$('#ctl-vol').addEventListener('change', (e) => dPost('accion', { a: 'volumen', v: e.target.value / 100 }));
+$('#ctl-ped').addEventListener('change', (e) => dPost('pedidos', { on: e.target.checked }));
+async function ctlEstado() {
+  const r = await dPost('estado');
+  if (!r.ok) return;
+  $('#ctl-vol').value = Math.round(r.musicVol * 100);
+  $('#ctl-ped').checked = !r.pedidosOff;
+  renderCtlQ();
+}
+function renderCtlQ() {
+  $('#ctl-q').innerHTML = queue.length ? '<div style="margin:6px 0;font-weight:700">Cola</div>' + queue.map((it) => `<div class="cq"><span class="t">${esc(it.title || it.pendingTitle || '')}</span><button data-mv="${it.id}" data-d="-1">↑</button><button data-mv="${it.id}" data-d="1">↓</button><button data-del="${it.id}">✕</button></div>`).join('') : '';
+}
+if (dueno) duenoOn();
 
 load(); live(); loadProfiles();
 </script>

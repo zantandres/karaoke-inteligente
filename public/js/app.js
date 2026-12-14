@@ -985,6 +985,7 @@ async function openSettings() {
   renderSound($('#set-sound'), 'global');
   $('#set-auto').checked = autoOn();
   const st = await api('/api/dj/status');
+  $('#set-pin').value = state.config.duenoPin || '';
   $('#set-dj').checked = state.config.djEnabled !== false;
   $('#set-dj-voice').innerHTML = st.voices.map((v) => `<option value="${v}">${djVoiceName(v)}</option>`).join('') || '<option>Sin voces instaladas</option>';
   $('#set-dj-voice').value = state.config.djVoice || st.voices[0] || '';
@@ -1150,6 +1151,17 @@ function connectEvents() {
   ev.addEventListener('aviso', (e) => {
     const t = JSON.parse(e.data).text;
     $('#lib-info').textContent = '⚠ ' + t;
+  });
+  // Control remoto del dueño (celular con clave)
+  ev.addEventListener('control', (e) => {
+    const c = JSON.parse(e.data);
+    if (c.key) return document.dispatchEvent(new KeyboardEvent('keydown', { key: c.key, bubbles: true }));
+    const g = state.game;
+    if (c.a === 'pausa' && g && !isOpen('pause')) { g.pause(); open('pause'); }
+    if (c.a === 'seguir' && g && isOpen('pause')) { close('pause'); g.resume(); }
+    if (c.a === 'saltar' && g) { close('pause'); g.finish(); }
+    if (c.a === 'menu') { if (g) endGame(); for (const id of ['pause', 'setup', 'queue', 'settings', 'profiles']) if (isOpen(id)) close(id); show('home'); }
+    if (c.a === 'volumen') { state.config.musicVol = c.v; applySound(); }
   });
   ev.onerror = () => { ev.close(); setTimeout(connectEvents, 3000); };
 }
@@ -1379,6 +1391,12 @@ function stopDJ() {
 }
 
 $('#set-auto').addEventListener('change', (e) => saveConfig({ autoQueue: e.target.checked }));
+$('#set-pin').addEventListener('change', (e) => {
+  const pin = e.target.value.replace(/\D/g, '');
+  e.target.value = pin;
+  saveConfig({ duenoPin: pin, duenoTokens: [] }); // clave nueva: los celulares deben volver a entrar
+});
+$('#set-pin').addEventListener('keydown', (e) => e.stopPropagation());
 $('#set-dj').addEventListener('change', (e) => saveConfig({ djEnabled: e.target.checked }));
 $('#set-dj-voice').addEventListener('change', (e) => saveConfig({ djVoice: e.target.value }));
 $('#set-interlude').addEventListener('change', (e) => saveConfig({ interlude: e.target.value }));

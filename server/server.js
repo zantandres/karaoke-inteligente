@@ -13,6 +13,7 @@ import { parseSong } from '../public/js/parser.js';
 import { Creator, searchLyrics, duration as mediaDuration } from './creator.js';
 import { Profiles } from './profiles.js';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import { decodeSongBytes } from '../public/js/parser.js';
 
@@ -87,6 +88,7 @@ export async function startServer({ appDir, dataDir }) {
 
   // Avisos en vivo (cola cambió, etc.) para el juego y los celulares conectados
   const listeners = new Set();
+  const duenoFallos = new Map(); // ip -> intentos fallidos de clave
   const broadcast = (type, data) => {
     const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const r of listeners) r.write(msg);
@@ -135,6 +137,7 @@ export async function startServer({ appDir, dataDir }) {
         if (req.method === 'POST') {
           const body = JSON.parse((await readBody(req)) || '{}');
           if (!library.get(body.songId)) return notFound(res);
+          if (!local && config.pedidosOff && !(config.duenoTokens || []).includes(req.headers['x-dueno'])) return json(res, { error: 'Ahora no se están recibiendo pedidos' });
           const item = queue.add(body);
           if (body.profileIds) { item.profileIds = body.profileIds.slice(0, 2); queue.save(); }
           // Si quiere cantar sin la voz original, separarla desde ya para que esté lista en su turno
@@ -171,6 +174,7 @@ export async function startServer({ appDir, dataDir }) {
       }
       if (parts[0] === 'api' && parts[1] === 'public' && parts[2] === 'crear' && req.method === 'POST') {
         const body = JSON.parse((await readBody(req)) || '{}');
+          if (!local && config.pedidosOff && !(config.duenoTokens || []).includes(req.headers['x-dueno'])) return json(res, { error: 'Ahora no se están recibiendo pedidos' });
         if (!/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(String(body.url || ''))) return json(res, { error: 'Link inválido' });
         if (queue.list().filter((x) => x.pending).length >= 5) return json(res, { error: 'Hay muchas canciones preparándose, espera un poco' });
         try {
@@ -181,6 +185,48 @@ export async function startServer({ appDir, dataDir }) {
         } catch (e) {
           return json(res, { error: e.message });
         }
+      }
+      // ---------- Dueño: con la clave, el celular controla el karaoke
+      if (parts[0] === 'api' && parts[1] === 'dueno') {
+        if (req.method !== 'POST') return notFound(res);
+        const body = JSON.parse((await readBody(req)) || '{}');
+        const ip = req.socket.remoteAddress || '';
+        if (parts[2] === 'login') {
+          const f = duenoFallos.get(ip) || { n: 0, hasta: 0 };
+          if (f.hasta > Date.now()) return json(res, { error: `Demasiados intentos, espera ${Math.ceil((f.hasta - Date.now()) / 60000)} min` });
+          if (!config.duenoPin) return json(res, { error: 'Primero pon una clave de dueño en la Configuración del karaoke' });
+          if (String(body.pin || '') !== String(config.duenoPin)) {
+            f.n++; if (f.n >= 5) { f.n = 0; f.hasta = Date.now() + 5 * 60000; }
+            duenoFallos.set(ip, f);
+            return json(res, { error: 'Clave incorrecta' });
+          }
+          duenoFallos.delete(ip);
+          const token = crypto.randomBytes(16).toString('hex');
+          config.duenoTokens = [...(config.duenoTokens || []), token].slice(-10);
+          saveConfig();
+          return json(res, { ok: true, token });
+        }
+        const tok = req.headers['x-dueno'];
+        if (!tok || !(config.duenoTokens || []).includes(tok)) return json(res, { error: 'clave', relogin: true });
+        if (parts[2] === 'estado') return json(res, { ok: true, pedidosOff: !!config.pedidosOff, musicVol: config.musicVol ?? 0.9, queue: queueView() });
+        if (parts[2] === 'tecla') {
+          const key = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape'].includes(body.key) ? body.key : null;
+          if (key) broadcast('control', { key });
+          return json(res, { ok: true });
+        }
+        if (parts[2] === 'accion') {
+          const a = ['pausa', 'seguir', 'saltar', 'menu', 'volumen'].includes(body.a) ? body.a : null;
+          if (a === 'volumen') { config.musicVol = Math.max(0, Math.min(1, +body.v || 0)); saveConfig(); }
+          if (a) broadcast('control', { a, v: config.musicVol });
+          return json(res, { ok: true });
+        }
+        if (parts[2] === 'pedidos') { config.pedidosOff = !body.on; saveConfig(); return json(res, { ok: true, pedidosOff: config.pedidosOff }); }
+        if (parts[2] === 'cola') {
+          if (body.borrar) queue.remove(body.borrar);
+          if (body.mover) queue.move(body.mover, +body.d || 0);
+          return json(res, queueView());
+        }
+        return notFound(res);
       }
       if (parts[0] === 'api' && parts[1] === 'events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
