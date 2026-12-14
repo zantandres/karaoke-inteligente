@@ -382,6 +382,21 @@ async function renderSetupPlayers() {
       ${tracks.length > 1 && !together ? `<div class="full"><label>Parte que canta</label><select data-k="track">${tracks.map((t, k) => `<option value="${k}"${k === track ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>` : ''}
     </div>`;
   }).join('');
+  carouselSelects(box);
+}
+
+/** Convierte las listas desplegables en selectores de carrusel: ◀ valor ▶ (flechas del teclado o clic en los lados). */
+function carouselSelects(root) {
+  root.querySelectorAll('select:not([data-cyc])').forEach((sel) => {
+    sel.dataset.cyc = '1';
+    const w = document.createElement('div');
+    w.className = 'cyc';
+    sel.replaceWith(w);
+    const mk = (d, t) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.className = 'cyc-a'; b.textContent = t;
+      b.onclick = () => { sel.selectedIndex = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + d)); sel.dispatchEvent(new Event('change', { bubbles: true })); sel.focus(); };
+      return b; };
+    w.append(mk(-1, '◀'), sel, mk(1, '▶'));
+  });
 }
 
 function readSetupPlayers() {
@@ -1068,7 +1083,7 @@ function navRoot() {
 }
 function navItems(root) {
   return [...root.querySelectorAll(NAV_SEL)].filter((el) => {
-    if (el.disabled || el.closest('.hidden')) return false;
+    if (el.disabled || el.closest('.hidden') || el.classList.contains('cyc-a')) return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   });
@@ -1099,7 +1114,11 @@ function navMove(root, key) {
     const score = main + Math.abs(side) * (overlap > 0 ? 0.5 : 3);
     if (score < bestScore) { bestScore = score; best = el; }
   }
-  if (best) navFocus(best);
+  if (!best) return;
+  // al entrar a un grupo de opciones, caer en la que está elegida
+  const g = best.closest('.seg, .pf-pick');
+  if (g && !g.contains(cur)) best = g.querySelector('button.on:not(.hidden)') || best;
+  navFocus(best);
 }
 /** true si la tecla quedó atendida. */
 function navKey(e, root) {
@@ -1110,7 +1129,7 @@ function navKey(e, root) {
     if (inRoot && el.tagName === 'TEXTAREA') return false;
     // grupo de opciones (botones lado a lado, como Original / Sin voz / Voz guía): ◀ ▶ elige la vecina, como en una consola
     const grp = inRoot && horiz && el.tagName === 'BUTTON' && el.closest('.seg, .pf-pick');
-    if (grp) {
+    if (grp && grp.id !== 'view-switch') {
       e.preventDefault();
       const bs = [...grp.querySelectorAll('button')].filter((b) => !b.closest('.hidden') && b.getBoundingClientRect().width > 0);
       const nb = bs[bs.indexOf(el) + (e.key === 'ArrowRight' ? 1 : -1)];
@@ -1213,6 +1232,14 @@ document.addEventListener('keydown', (e) => {
   const inSearch = document.activeElement === $('#search');
   const cols = gridColumns();
   const moves = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, PageDown: cols * 3, PageUp: -cols * 3 };
+  // ▲ en el carrusel (o desde la primera fila): subir a la barra de arriba (cola, perfiles, crear, ajustes…)
+  if (e.key === 'ArrowUp' && !inSearch && (state.view === 'carousel' || state.sel < cols)) {
+    e.preventDefault();
+    const bar = navItems($('#library .topbar')).filter((x) => x.tagName === 'BUTTON' && !x.closest('#view-switch'));
+    const target = bar.find((x) => x.id === 'btn-queue') || bar[0];
+    if (target) navFocus(target);
+    return;
+  }
   if (e.key in moves && !(inSearch && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))) {
     e.preventDefault();
     if (inSearch) $('#search').blur();

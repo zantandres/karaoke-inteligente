@@ -384,14 +384,35 @@ details.pron summary { cursor: pointer; font-weight: 700; }
 body.kb-nav :focus { outline: 3px solid var(--accent) !important; outline-offset: 3px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); }
 body.kb-nav .tile:focus { transform: translateY(-3px); border-color: var(--accent); }
 
-/* Antes de cantar: una sola columna de filas "nombre ◀ valor ▶", fácil de recorrer con flechas o el control del celular */
-#setup .panel { max-height: 94vh; overflow-y: auto; }
-#setup .setup-cols { grid-template-columns: 1fr; gap: 10px; }
-#setup .setup-cols > div > .field, #setup .setup-cols > .field { display: grid; grid-template-columns: 10em 1fr; align-items: center; gap: 10px; margin: 0; }
-#setup .players { margin-top: 10px; gap: 10px; }
-#setup .player { grid-template-columns: 1fr; gap: 6px; padding: 10px 14px; }
-#setup .player > div:not(.muted) { display: grid; grid-template-columns: 10em 1fr; align-items: center; gap: 10px; }
-#setup .player label { margin: 0; font-size: 14px; }
-#setup .player select, #setup .player input { max-width: 420px; }
-#setup .row.end { position: sticky; bottom: -1px; background: var(--panel); padding-top: 10px; }
+/* Antes de cantar, estilo consola: cuadro grande fijo, el centro se desplaza, botones fijos abajo, filas "nombre ◀ valor ▶" */
+#setup .panel.wide { width: min(1080px, 94vw); height: min(860px, 94vh); max-height: none; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+#setup .setup-head { flex: none; padding: 22px 28px 14px; border-bottom: 1px solid var(--line); margin: 0; }
+#setup .setup-cols { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 16px 28px; }
+#setup .setup-cols > div { display: flex; flex-direction: column; gap: 10px; }
+#setup .field { display: grid; grid-template-columns: 11em 1fr; align-items: center; gap: 12px; margin: 0; padding: 8px 14px; background: var(--panel2); border-radius: 12px; }
+#setup .field > label { margin: 0; font-weight: 700; color: var(--text); font-size: 15px; }
+#setup .seg { justify-self: start; }
+#setup .players { margin: 0; gap: 10px; }
+#setup .player { grid-template-columns: 1fr; gap: 2px; padding: 8px 14px; }
+#setup .player > div:not(.muted) { display: grid; grid-template-columns: 11em 1fr; align-items: center; gap: 12px; min-height: 42px; }
+#setup .player label { margin: 0; font-size: 15px; color: var(--text); }
+#setup .player input[data-k=name] { max-width: 380px; padding: 7px 12px; }
+#setup .sound { margin: 0; padding: 0; background: none; border: 0; }
+#setup .sound .srow { display: grid; grid-template-columns: 0 1fr; gap: 0; }
+#setup .sound .srow > label { display: none; }
+#setup .sound .stem-line { margin-top: 6px; font-size: 13px; }
+#setup .row.end { flex: none; margin: 0; padding: 14px 28px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 85%, #000); gap: 12px; }
+#setup .row.end .btn.big { min-width: 220px; font-size: 20px; }
+/* selector de carrusel ◀ valor ▶ */
+.cyc { display: inline-grid; grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: center; width: min(380px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.cyc select { appearance: none; -webkit-appearance: none; border: 0 !important; background: none !important; text-align: center; text-align-last: center; padding: 7px 4px; width: 100%; font-weight: 600; cursor: pointer; }
+.cyc-a { background: none; border: 0; color: var(--accent); font-size: 14px; height: 100%; cursor: pointer; opacity: .7; }
+.cyc-a:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 15%, transparent); }
+body.kb-nav .cyc:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+body.kb-nav .cyc select:focus { outline: none !important; box-shadow: none; }
+body.kb-nav .cyc:focus-within .cyc-a { opacity: 1; }
 body.kb-nav #setup .seg button:focus, body.kb-nav #setup .pf-pick button:focus { outline-offset: -3px; }
+#setup .setup-cols > .field { display: flex; flex-direction: row; align-items: center; gap: 12px; text-align: left; }
+#setup .setup-cols > .field > label { flex: 0 0 11em; }
+#setup #setup-sound { flex: 1; }
+#setup #setup-sound .srow { display: block; }
